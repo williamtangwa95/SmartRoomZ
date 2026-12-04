@@ -1,0 +1,489 @@
+@extends('layouts.app')
+
+@section('title', 'SmartRoomZ System')
+
+@section('content')
+@php
+    $selectedTitle = old('title', $foundGuest?->title ?? '');
+    $selectedGender = old('gender', $foundGuest?->gender ?? 'Male');
+    $selectedNation = old('nation', $foundGuest ? ($foundGuest->isTanzanian() ? 'Tanzanian' : 'Foreigner') : '');
+    $selectedCountry = old('country', $foundGuest?->country ?? '');
+@endphp
+
+<!-- Consistent Executive Hero Banner -->
+<div class="dash-hero">
+    <div class="dash-hero-inner">
+        <div>
+            <div class="dash-hero-kicker">
+                <i class="la la-user-plus"></i>
+                <span>Front Desk</span>
+                <span>&bull;</span>
+                <span>{{ $hotel?->name ?? 'State Hood Lodge' }}</span>
+            </div>
+            <h1 class="dash-hero-title">Guest Registration &amp; Booking</h1>
+            <p class="dash-hero-sub">
+                Register a new guest or search returning guest records by phone or email to pre-fill details instantly.
+            </p>
+        </div>
+        <div class="dash-hero-actions">
+            <a href="{{ route('bookings.index') }}" class="btn btn-hero-primary">
+                <i class="la la-hotel"></i> Pending Bookings
+            </a>
+            <a href="{{ route('lodge.status') }}" class="btn btn-hero-ghost">
+                <i class="la la-bar-chart-o"></i> Rooms Status
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Returning Guest Quick Search Card -->
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="GET" action="{{ route('guests.create') }}">
+            <div class="row align-items-center">
+                <div class="col-12 col-lg-5 mb-2 mb-lg-0">
+                    <div class="d-flex align-items-center" style="gap: 0.65rem;">
+                        <div class="kpi-icon" style="width: 38px; height: 38px; font-size: 1.1rem; background: rgba(37, 99, 235, 0.1); color: #2563eb;">
+                            <i class="la la-search"></i>
+                        </div>
+                        <div>
+                            <div class="font-weight-bold text-dark" style="font-size: 0.92rem;">Returning Guest Lookup</div>
+                            <div class="small text-muted">Search by phone number or email to auto-fill profile</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-7">
+                    <div class="d-flex flex-nowrap align-items-center" style="gap: 0.5rem;">
+                        <input type="text" name="search" class="form-control form-control-sm" style="flex: 1 1 0%; min-width: 0; width: auto; border-radius: 8px;"
+                               value="{{ $search }}" placeholder="Enter phone number or email address..." required>
+                        <button class="btn btn-sm btn-shl-primary" type="submit" style="flex-shrink: 0; white-space: nowrap;">
+                            <i class="la la-search"></i> Find Guest
+                        </button>
+                        @if($search !== '')
+                            <a href="{{ route('guests.create') }}" class="btn btn-sm btn-shl-secondary" style="flex-shrink: 0; white-space: nowrap;">
+                                <i class="la la-times"></i> Reset
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        @if($foundGuest)
+            <div class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between" style="gap: 0.5rem;">
+                <span class="status-pill confirm">
+                    <i class="la la-check-circle"></i> Returning guest loaded: {{ $foundGuest->full_name }} ({{ $foundGuest->phone }})
+                </span>
+                <small class="text-muted">Verify details below, select room rate &amp; stay dates, then click Register.</small>
+            </div>
+        @endif
+    </div>
+</div>
+
+<!-- Main 2-Column Registration Workspace -->
+<div class="row">
+    <!-- Left: Registration Form -->
+    <div class="col-12 col-xl-8 mb-4">
+        <div class="card mb-0">
+            <div class="card-header card-header-flex">
+                <div class="card-title">Guest &amp; Reservation Form</div>
+                <span class="small text-muted">Fields marked <span class="text-danger">*</span> are required</span>
+            </div>
+            <div class="card-body">
+                <form action="{{ route('guests.store') }}" method="POST" name="validity" class="shl-form" onsubmit="return checkGuestDate();">
+                    @csrf
+
+                    <!-- Section 1: Personal Details -->
+                    <div class="form-section-head">
+                        <span class="form-section-num">1</span>
+                        <h6 class="form-section-title">Personal Information</h6>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="title">Personal Title <span class="text-danger">*</span></label>
+                            <select id="title" name="title" class="form-control" data-searchable="true" data-search-placeholder="Search title..." required>
+                                <option value="">Select Title</option>
+                                @foreach(['Dr.' => 'Dr.', 'Miss.' => 'Miss.', 'Mr.' => 'Mr.', 'Mrs.' => 'Mrs.', 'pas.' => 'Pastor', 'Prof.' => 'Prof.', 'Rev .' => 'Rev .', 'Rev . Fr' => 'Rev . Fr .'] as $val => $label)
+                                    <option value="{{ $val }}" {{ $selectedTitle === $val ? 'selected' : '' }}>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="fname">First Name <span class="text-danger">*</span></label>
+                            <input id="fname" name="fname" class="form-control" placeholder="Enter first name" required pattern="[a-zA-Z' ]{2,}" value="{{ old('fname', $foundGuest?->firstname) }}">
+                        </div>
+                        <div class="col-12 col-md-4 form-group">
+                            <label for="lname">Last Name <span class="text-danger">*</span></label>
+                            <input id="lname" name="lname" class="form-control" placeholder="Enter last name" required pattern="[a-zA-Z' ]{2,}" value="{{ old('lname', $foundGuest?->lastname) }}">
+                        </div>
+                   </div>
+
+                   <div class="row">
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label class="d-block">Gender <span class="text-danger">*</span></label>
+                            <div class="gender-toggle-group">
+                                <label class="gender-option">
+                                    <input type="radio" name="gender" value="Male" {{ $selectedGender === 'Male' ? 'checked' : '' }}>
+                                    <span><i class="la la-male"></i> Male</span>
+                                </label>
+                                <label class="gender-option">
+                                    <input type="radio" name="gender" value="Female" {{ $selectedGender === 'Female' ? 'checked' : '' }}>
+                                    <span><i class="la la-female"></i> Female</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="adult">Adults <span class="text-danger">*</span></label>
+                            <select id="adult" class="form-control" name="adult" required>
+                                <option value="">Select adults</option>
+                                @foreach([1, 2] as $num)
+                                    <option value="{{ $num }}" {{ (string) old('adult', $foundGuest?->adult_count) === (string) $num ? 'selected' : '' }}>{{ $num }} {{ $num === 1 ? 'Adult' : 'Adults' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="children">Children <span class="text-danger">*</span></label>
+                            <select id="children" class="form-control" name="children" required>
+                                <option value="">Select children</option>
+                                @foreach([0, 1, 2, 3, 4, 5] as $num)
+                                    <option value="{{ $num }}" {{ (string) old('children', $foundGuest?->children_count ?? '0') === (string) $num ? 'selected' : '' }}>{{ $num }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="phone">Phone Number <span class="text-danger">*</span></label>
+                            <input id="phone" name="phone" type="text" class="form-control" pattern="[0-9,+]{10,14}" placeholder="e.g. 0712345678" required value="{{ old('phone', $foundGuest?->phone) }}">
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="email">Email Address <span class="text-muted font-weight-normal text-lowercase">(optional)</span></label>
+                            <input id="email" name="email" type="email" class="form-control" placeholder="guest@example.com" value="{{ old('email', $foundGuest?->email) }}">
+                        </div>
+                        <div class="col-12 col-md-4 form-group">
+                            <label for="dob">Date of Birth <span class="text-muted font-weight-normal text-lowercase">(optional)</span></label>
+                            <input id="dob" name="dob" type="date" max="{{ $maxDob }}" class="form-control" value="{{ old('dob', $foundGuest?->dateofbirth) }}">
+                        </div>
+                    </div>
+
+                        <div class="row">
+                        <div class="col-12 col-sm-6 col-md-3 form-group">
+                            <label for="tribe">Tribe <span class="text-danger">*</span></label>
+                            <input id="tribe" name="tribe" type="text" class="form-control" value="{{ old('tribe', $foundGuest?->tribe) }}" placeholder="e.g. Chagga" required>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-3 form-group">
+                            <label for="occupation">Occupation <span class="text-danger">*</span></label>
+                            <input id="occupation" name="occupation" type="text" class="form-control" value="{{ old('occupation', $foundGuest?->occupation) }}" placeholder="e.g. Engineer" required>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-3 form-group">
+                            <label for="travel_from">From <span class="text-danger">*</span></label>
+                            <input id="travel_from" name="travel_from" type="text" class="form-control" value="{{ old('travel_from', $foundGuest?->travel_from) }}" placeholder="Origin city / place" required>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-3 form-group">
+                            <label for="travel_to">To <span class="text-danger">*</span></label>
+                            <input id="travel_to" name="travel_to" type="text" class="form-control" value="{{ old('travel_to', $foundGuest?->travel_to) }}" placeholder="Destination" required>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Nationality & Address -->
+                    <div class="form-section-head mt-2">
+                        <span class="form-section-num">2</span>
+                        <h6 class="form-section-title">Nationality &amp; Contact Address</h6>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12 col-sm-6 form-group">
+                            <label for="nation">Nationality <span class="text-danger">*</span></label>
+                            <select id="nation" name="nation" class="form-control nationality" required>
+                                <option value="">Select nationality</option>
+                                <option value="Tanzanian" {{ $selectedNation === 'Tanzanian' ? 'selected' : '' }}>Tanzanian (Local - TZS)</option>
+                                <option value="Foreigner" {{ $selectedNation === 'Foreigner' ? 'selected' : '' }}>Foreigner (International - USD)</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6 form-group">
+                            <label for="country">Country / Nation <span class="text-danger">*</span></label>
+                            <select id="country" name="country" class="form-control nation" data-searchable="true" data-search-placeholder="Search country..." required>
+                                @if($selectedNation === 'Tanzanian')
+                                    <option value="Tanzania, United Republic of" selected>Tanzania, United Republic of</option>
+                                @elseif($selectedNation === 'Foreigner')
+                                    <option value="">Select your nation</option>
+                                    @foreach($countries as $c)
+                                        <option value="{{ $c }}" {{ $selectedCountry === $c ? 'selected' : '' }}>{{ $c }}</option>
+                                    @endforeach
+                                @else
+                                    <option value="">Select nationality first</option>
+                                @endif
+                            </select>
+                        </div>
+                        <div class="col-12 form-group">
+                            <label for="address">Physical Address <span class="text-muted font-weight-normal text-lowercase">(optional)</span></label>
+                            <textarea id="address" class="form-control" name="address" rows="2" placeholder="e.g. Kihonda, Morogoro, Tanzania">{{ old('address', $foundGuest?->address) }}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Room Booking Information -->
+                    <div class="form-section-head mt-2">
+                        <span class="form-section-num">3</span>
+                        <h6 class="form-section-title">Room Booking Information</h6>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12 col-md-4 form-group">
+                            <label for="roomtype">Special Rate <span class="text-danger">*</span></label>
+                            <select id="roomtype" name="roomtype" class="roomtype form-control" required>
+                                <option value="">Select Room Rate</option>
+                                @if($selectedNation)
+                                    @foreach($roomTypes as $rt)
+                                        <option value="{{ $rt->roomtypeID }}" {{ (string) old('roomtype') === (string) $rt->roomtypeID ? 'selected' : '' }}>
+                                            @if($selectedNation === 'Tanzanian')
+                                                {{ $rt->name }} - TZS. {{ number_format((float) $rt->pricepernight) }}
+                                            @else
+                                                {{ $rt->name }} - USD. {{ number_format((float) $rt->pricepernightForeigner) }}
+                                            @endif
+                                        </option>
+                                    @endforeach
+                                @endif
+                            </select>
+                        </div>
+
+                        <div class="d-none">
+                            <select name="roomnumber" class="form-control room">
+                                <option value="">Select Room</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="datein">Check-In Date <span class="text-danger">*</span></label>
+                            <input name="datein" id="datein" type="date" min="{{ $minDateIn }}" value="{{ old('datein', $minDateIn) }}" class="form-control" required>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-4 form-group">
+                            <label for="dateout">Check-Out Date <span class="text-danger">*</span></label>
+                            <input name="dateout" id="dateout" type="date" min="{{ $minDateOut }}" value="{{ old('dateout', $minDateOut) }}" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-end pt-3 mt-2 border-top" style="gap: 0.6rem;">
+                        @if($foundGuest)
+                            <a href="{{ route('guests.create') }}" class="btn btn-shl-secondary">Cancel</a>
+                        @else
+                            <button class="btn btn-shl-secondary" type="reset" id="resetRegFormBtn">Clear Form</button>
+                        @endif
+                        <button class="btn btn-shl-primary" type="submit">
+                            <i class="la la-check-circle"></i> Register &amp; Create Booking
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Live Booking Summary Card -->
+    <div class="col-12 col-xl-4 mb-4">
+        <div class="summary-sticky">
+            <div class="card mb-3">
+                <div class="card-header card-header-flex">
+                    <div class="card-title"><i class="la la-file-text-o text-danger mr-1"></i> Live Booking Summary</div>
+                    <span class="status-pill pending">Preview</span>
+                </div>
+                <div class="card-body">
+                    <div class="summary-kv">
+                        <span class="sk">Guest</span>
+                        <span class="sv" id="sumGuest">-</span>
+                    </div>
+                    <div class="summary-kv">
+                        <span class="sk">Phone</span>
+                        <span class="sv" id="sumPhone">-</span>
+                    </div>
+                    <div class="summary-kv">
+                        <span class="sk">Occupancy</span>
+                        <span class="sv" id="sumOccupancy">-</span>
+                    </div>
+                    <div class="summary-kv">
+                        <span class="sk">Nationality</span>
+                        <span class="sv" id="sumNation">-</span>
+                    </div>
+                    <div class="summary-kv">
+                        <span class="sk">Room Rate</span>
+                        <span class="sv" id="sumRate">Not selected</span>
+                    </div>
+                    <div class="summary-kv">
+                        <span class="sk">Stay Dates</span>
+                        <span class="sv" id="sumDates">-</span>
+                    </div>
+                    <div class="summary-kv">
+                        <span class="sk">Duration</span>
+                        <span class="sv" id="sumNights">1 Night</span>
+                    </div>
+
+                    <div class="booking-summary-total">
+                        <div class="bst-label">Estimated Total</div>
+                        <div class="bst-amount" id="sumTotal">Select room rate</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-0">
+                <div class="card-body py-3">
+                    <div class="d-flex align-items-start" style="gap: 0.65rem;">
+                        <i class="la la-info-circle text-primary" style="font-size: 1.3rem; margin-top: 2px;"></i>
+                        <div class="small text-muted">
+                            <strong class="text-dark d-block mb-1">Front Desk Policy</strong>
+                            Standard check-in is <strong>{{ substr((string) ($hotel?->checkintime ?? '11:00'), 0, 5) }}</strong>
+                            and check-out is <strong>{{ substr((string) ($hotel?->checkouttime ?? '10:00'), 0, 5) }}</strong>.
+                            After registration, assign the room number on the <strong>Booking Confirmation</strong> page.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script src="{{ asset('assets/js/searchable-select.js') }}?v={{ filemtime(public_path('assets/js/searchable-select.js')) }}"></script>
+@php
+    $roomRatesMap = $roomTypes->keyBy('roomtypeID')->map(function ($rt) {
+        return [
+            'name' => $rt->name,
+            'local' => (float) $rt->pricepernight,
+            'foreigner' => (float) $rt->pricepernightForeigner,
+        ];
+    });
+@endphp
+<script>
+    const roomRatesMap = @json($roomRatesMap);
+
+    function addOneDay(dateStr) {
+        const parts = dateStr.split('-').map(Number);
+        const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+        return dt.toISOString().split('T')[0];
+    }
+
+    function checkGuestDate() {
+        const d1 = new Date(document.getElementById('datein').value);
+        const d2 = new Date(document.getElementById('dateout').value);
+        if (d2 <= d1) {
+            Swal.fire({
+                title: "Date validations",
+                text: "Please check the date range correctly, Check-out date should be greater than Check-in date.",
+                icon: "info"
+            });
+            document.getElementById('dateout').focus();
+            return false;
+        }
+        return true;
+    }
+
+    function updateBookingSummary() {
+        const title = $('#title').val() || '';
+        const fname = $('#fname').val().trim();
+        const lname = $('#lname').val().trim();
+        const fullName = [title, fname, lname].filter(Boolean).join(' ');
+        $('#sumGuest').text(fullName || '-');
+
+        $('#sumPhone').text($('#phone').val().trim() || '-');
+
+        const adults = $('#adult').val();
+        const children = $('#children').val();
+        $('#sumOccupancy').text(adults ? (adults + ' Adult(s), ' + (children || 0) + ' Child(ren)') : '-');
+
+        const nation = $('#nation').val();
+        const country = $('#country').val();
+        $('#sumNation').text(nation ? (country || nation) : '-');
+
+        const dateIn = $('#datein').val();
+        const dateOut = $('#dateout').val();
+        let nights = 0;
+        if (dateIn && dateOut) {
+            const diffMs = new Date(dateOut) - new Date(dateIn);
+            nights = Math.max(0, Math.round(diffMs / 86400000));
+            $('#sumDates').text(dateIn + ' To ' + dateOut);
+            $('#sumNights').text(nights + (nights === 1 ? ' Night' : ' Nights'));
+        } else {
+            $('#sumDates').text('-');
+            $('#sumNights').text('-');
+        }
+
+        const rtId = $('#roomtype').val();
+        const rt = roomRatesMap[rtId];
+        if (rt && nation) {
+            const isLocal = nation === 'Tanzanian';
+            const currency = isLocal ? 'TZS.' : 'USD.';
+            const rate = isLocal ? rt.local : rt.foreigner;
+            $('#sumRate').text(rt.name + ' (' + currency + ' ' + rate.toLocaleString() + '/night)');
+            if (nights > 0) {
+                $('#sumTotal').text(currency + ' ' + (rate * nights).toLocaleString());
+            } else {
+                $('#sumTotal').text('Invalid dates');
+            }
+        } else {
+            $('#sumRate').text('Not selected');
+            $('#sumTotal').text('Select room rate');
+        }
+    }
+
+    $(document).ready(function () {
+        $(".nationality").change(function () {
+            const nationality = $(this).val();
+            $.post("{{ route('ajax.countries') }}", { nationality: nationality }, function (html) {
+                $(".nation").html(html);
+                window.refreshSearchableSelect(document.getElementById('country'));
+                updateBookingSummary();
+            });
+            $.post("{{ route('ajax.roomRates') }}", { nationality: nationality }, function (html) {
+                $(".roomtype").html(html);
+                $(".room").html('<option value="">Select Room</option>');
+                updateBookingSummary();
+            });
+        });
+
+        $(".roomtype").change(function () {
+            const roomtype_id = $(this).val();
+            $.post("{{ route('ajax.defaultRoom') }}", { roomtype_id: roomtype_id }, function (html) {
+                $(".room").html(html);
+            });
+            updateBookingSummary();
+        });
+
+        $('#datein').on('change', function () {
+            if (!this.value) return;
+            const minOut = addOneDay(this.value);
+            $('#dateout').attr('min', minOut);
+            if (!$('#dateout').val() || $('#dateout').val() <= this.value) {
+                $('#dateout').val(minOut);
+            }
+            updateBookingSummary();
+        });
+
+        $('#title, #fname, #lname, #phone, #adult, #children, #country, #dateout').on('input change', updateBookingSummary);
+
+        $('#resetRegFormBtn').on('click', function () {
+            setTimeout(function () {
+                window.refreshSearchableSelect(document.getElementById('title'));
+                window.refreshSearchableSelect(document.getElementById('country'));
+                updateBookingSummary();
+            }, 50);
+        });
+
+        updateBookingSummary();
+    });
+
+    @if($searchToast)
+    const SearchToast = Swal.mixin({
+        toast: true,
+        position: "top-right",
+        showConfirmButton: false,
+        timer: 2300,
+        timerProgressBar: true,
+        didOpen: (toast) => {
+            toast.onmouseenter = Swal.stopTimer;
+            toast.onmouseleave = Swal.resumeTimer;
+        }
+    });
+    SearchToast.fire(@json($searchToast));
+    @endif
+</script>
+@endpush

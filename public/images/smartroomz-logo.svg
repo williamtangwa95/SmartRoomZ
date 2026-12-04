@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="SmartRoomZ System Logo">
+  <title>SmartRoomZ System</title>
+  <!-- Deep Slate Navy Rounded Badge -->
+  <rect x="4" y="4" width="112" height="112" rx="26" fill="#1e293b"/>
+  <rect x="9" y="9" width="102" height="102" rx="21" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+
+  <!-- Architectural Roofline -->
+  <path d="M26 52 L60 25 L94 52" fill="none" stroke="#ffffff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Crimson Smart Key / Z Accent Motif -->
+  <path d="M40 56 H80 L42 86 H80" fill="none" stroke="#c81e2b" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Smart Node Dot -->
+  <circle cx="80" cy="56" r="5" fill="#ffffff"/>
+  <circle cx="40" cy="86" r="5" fill="#ffffff"/>
+</svg>
