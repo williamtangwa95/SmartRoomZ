@@ -153,7 +153,7 @@ class PaymentController extends Controller
         $payments = Payment::query()
             ->with(['booking.guest', 'booking.room.roomType', 'advances'])
             ->whereIn('paymentstatus', ['Paid', 'Advance'])
-            ->whereHas('booking', fn ($q) => $q->where('bookingstatus', 'confirm'))
+            ->whereHas('booking', fn ($q) => $q->whereIn('bookingstatus', ['confirm', 'released']))
             ->whereHas('advances')
             ->orderByDesc('paymentDate')
             ->get()

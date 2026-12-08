@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Services\LodgeQueryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class AjaxController extends Controller
 {
@@ -41,11 +44,7 @@ class AjaxController extends Controller
         $html = '<option value="" selected>Select Room Rate</option>';
 
         foreach ($roomTypes as $rt) {
-            if ($nationality === 'Tanzanian') {
-                $label = $rt->name.' - TZS. '.number_format((float) $rt->pricepernight);
-            } else {
-                $label = $rt->name.' - USD. '.number_format((float) $rt->pricepernightForeigner);
-            }
+            $label = $rt->name.' - TZS. '.number_format((float) $rt->pricepernight);
             $html .= '<option value="'.$rt->roomtypeID.'">'.e($label).'</option>';
         }
 
@@ -93,5 +92,43 @@ class AjaxController extends Controller
         }
 
         return response($html);
+    }
+
+    public function checkRooms(Request $request): JsonResponse
+    {
+        $hotelId = Auth::user()?->hotelID;
+        $validated = $request->validate([
+            'roomtype_id' => ['required', 'integer', Rule::exists('roomtype', 'roomtypeID')->where('hotelID', $hotelId)],
+            'datein' => ['required', 'date'],
+            'dateout' => ['required', 'date', 'after:datein'],
+        ]);
+
+        $hotel = $this->currentHotel();
+        $inTime = $hotel?->checkintime ?? '11:00:00';
+        $outTime = $hotel?->checkouttime ?? '10:00:00';
+
+        $roomType = RoomType::query()->findOrFail((int) $validated['roomtype_id']);
+        $checkIn = $validated['datein'].' '.$inTime;
+        $checkOut = $validated['dateout'].' '.$outTime;
+        $nowDateTime = $validated['datein'].' '.$outTime;
+
+        $rooms = $this->lodgeQuery->getAvailableRooms(
+            $checkIn,
+            $checkOut,
+            $nowDateTime,
+            (int) $roomType->roomtypeID,
+            true
+        );
+
+        return response()->json([
+            'ok' => true,
+            'categoryName' => $roomType->name,
+            'rate' => (float) $roomType->pricepernight,
+            'availableCount' => $rooms->count(),
+            'rooms' => $rooms->map(fn (Room $r) => [
+                'roomID' => (int) $r->roomID,
+                'roomnumber' => (string) $r->roomnumber,
+            ])->values(),
+        ]);
     }
 }

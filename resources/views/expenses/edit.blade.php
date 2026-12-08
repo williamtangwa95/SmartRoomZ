@@ -56,8 +56,8 @@
                     <div class="row">
                         <div class="col-12 col-sm-6 col-md-4 form-group">
                             <label for="expenseAmount">Amount (TZS) <span class="text-danger">*</span></label>
-                            <input id="expenseAmount" type="number" step="0.01" min="1" name="amount" class="form-control"
-                                   value="{{ old('amount', (float) $expense->amount) }}" required>
+                            <input id="expenseAmount" type="text" inputmode="decimal" name="amount" class="form-control shl-money-input"
+                                   value="{{ old('amount', number_format((float) $expense->amount, 0, '.', '')) }}" autocomplete="off" required>
                         </div>
                         <div class="col-12 col-sm-6 col-md-4 form-group">
                             <label for="expenseMethod">Payment Method <span class="text-danger">*</span></label>

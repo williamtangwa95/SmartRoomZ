@@ -171,11 +171,31 @@
                                         <td>
                                             <span class="status-pill {{ $isPaid ? 'paid' : 'advance' }}">{{ $payStatus }}</span>
                                         </td>
+                                        @php
+                                            $totalPaidRow = (float) ($payment?->advances->sum(fn ($a) => (float) $a->adv_Amount) ?? 0);
+                                        @endphp
                                         <td class="text-right text-nowrap">
-                                            <div class="action-btn-group justify-content-end">
+                                            <div class="action-btn-group flex-nowrap justify-content-end" style="white-space: nowrap;">
                                                 <a href="{{ route('inhouse.show', $booking) }}" class="btn btn-xs btn-primary" title="View Guest Details">
                                                     <i class="la la-user"></i> View
                                                 </a>
+                                                <button type="button" class="btn btn-xs btn-info swap-room-btn"
+                                                        data-swap-url="{{ route('inhouse.swap', $booking) }}"
+                                                        data-swap-rooms-url="{{ route('inhouse.swap-rooms', $booking) }}"
+                                                        data-guest="{{ $guest?->full_name }}"
+                                                        data-room="#{{ $booking->room?->roomnumber }} ({{ $booking->room?->roomType?->name }})"
+                                                        title="Swap Room">
+                                                    <i class="la la-exchange"></i> Swap
+                                                </button>
+                                                <button type="button" class="btn btn-xs btn-warning release-room-btn"
+                                                        data-action="{{ route('inhouse.release', $booking) }}"
+                                                        data-guest="{{ $guest?->full_name }}"
+                                                        data-room="#{{ $booking->room?->roomnumber }} ({{ $booking->room?->roomType?->name }})"
+                                                        data-paid="{{ $totalPaidRow }}"
+                                                        data-currency="{{ $currency }}"
+                                                        title="Release Room">
+                                                    <i class="la la-sign-out"></i> Release
+                                                </button>
                                                 <a href="{{ route('bookings.invoice', $booking) }}" target="_blank" class="btn btn-xs btn-outline-secondary" title="Print Invoice">
                                                     <i class="la la-print"></i>
                                                 </a>
@@ -191,4 +211,111 @@
         </div>
     </div>
 </div>
+
+<!-- Release Room Modal -->
+<div class="modal fade shl-modal" id="releaseRoomModal" tabindex="-1" role="dialog" aria-labelledby="releaseRoomModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="shl-modal-head-info">
+                    <div class="shl-modal-icon"><i class="la la-sign-out"></i></div>
+                    <div>
+                        <h5 class="modal-title" id="releaseRoomModalLabel">Release Room</h5>
+                        <p class="shl-modal-sub">Make room immediately available for new bookings</p>
+                    </div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form method="POST" action="" id="releaseRoomForm" class="shl-form">
+                @csrf
+                <div class="modal-body">
+                    <div class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small text-muted">Guest</span>
+                            <strong class="text-dark" id="releaseGuestName">—</strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small text-muted">Room</span>
+                            <strong class="text-danger" id="releaseRoomLabel">—</strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small text-muted">Amount Paid</span>
+                            <strong class="text-success" id="releasePaidLabel">—</strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center pt-1 border-top">
+                            <span class="small text-muted">Released By</span>
+                            <strong class="text-dark">{{ auth()->user()?->full_name }} ({{ auth()->user()?->role?->rolename ?? auth()->user()?->position }})</strong>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12 form-group">
+                            <label for="releaseRefundInput">Refund Amount <span class="text-muted font-weight-normal text-lowercase">(optional)</span></label>
+                            <input id="releaseRefundInput" type="text" inputmode="decimal" name="refund_amount" class="form-control w-100 shl-money-input"
+                                   value="0" placeholder="0 if no refund" autocomplete="off">
+                            <small class="form-text text-muted" id="releaseRefundHint">Enter 0 or leave blank if no refund.</small>
+                        </div>
+                        <div class="col-12 form-group d-none" id="releaseRefundMethodGroup">
+                            <label for="releaseRefundMethod">Refund Method <span class="text-danger">*</span></label>
+                            <select id="releaseRefundMethod" name="refund_method" class="form-control w-100">
+                                <option value="Cash">Cash</option>
+                                <option value="Bank">Bank</option>
+                                <option value="Mobile Money">Mobile Money</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="releaseReasonInput">Reason for Releasing Room <span class="text-danger">*</span></label>
+                        <textarea id="releaseReasonInput" name="release_reason" rows="3" class="form-control"
+                                  placeholder="e.g. Early check-out, guest changed room, stay completed..." required></textarea>
+                        <small class="form-text text-muted">
+                            Your name and reason will be recorded on this booking for audit tracking.
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-shl-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-shl-primary">
+                        <i class="la la-check-circle"></i> Confirm Release
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
+
+@push('scripts')
+<script>
+    function syncReleaseRefundMethod() {
+        const val = parseFloat(String($('#releaseRefundInput').val() || '0').replace(/,/g, ''));
+        const hasRefund = !isNaN(val) && val > 0;
+        $('#releaseRefundMethodGroup').toggleClass('d-none', !hasRefund);
+        $('#releaseRefundMethod').prop('required', hasRefund);
+    }
+
+    $(document).on('input change', '#releaseRefundInput', syncReleaseRefundMethod);
+
+    $(document).on('click', '.release-room-btn', function () {
+        const paid = parseFloat($(this).data('paid') || '0');
+        const currency = $(this).data('currency') || 'TZS.';
+        $('#releaseRoomForm').attr('action', $(this).data('action'));
+        $('#releaseGuestName').text($(this).data('guest'));
+        $('#releaseRoomLabel').text($(this).data('room'));
+        $('#releasePaidLabel').text(currency + ' ' + paid.toLocaleString('en-US', { maximumFractionDigits: 0 }));
+        $('#releaseRefundInput').val('0').attr('data-max-paid', paid);
+        $('#releaseRefundHint').text('Max refundable: ' + currency + ' ' + paid.toLocaleString('en-US', { maximumFractionDigits: 0 }));
+        syncReleaseRefundMethod();
+        $('#releaseReasonInput').val('');
+        $('#releaseRoomModal').modal('show');
+        setTimeout(function () {
+            $('#releaseReasonInput').trigger('focus');
+        }, 300);
+    });
+</script>
+@endpush
+
+@include('inhouse.partials.swap-modal', ['redirectTo' => 'inhouse'])

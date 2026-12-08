@@ -222,7 +222,8 @@ class ReportController extends Controller
                     $sheet->setCellValueExplicit("I{$rowIdx}", $r['booking_status'], DataType::TYPE_STRING);
                     $sheet->setCellValueExplicit("J{$rowIdx}", $r['payment_status'], DataType::TYPE_STRING);
                     $sheet->setCellValue("K{$rowIdx}", $r['amount']);
-                    $sheet->getStyle("K{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                    $sheet->setCellValue("L{$rowIdx}", $r['refund']);
+                    $sheet->getStyle("K{$rowIdx}:L{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
                     $sheet->getStyle("H{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 } elseif ($type === 'payments') {
                     $sheet->setCellValue("A{$rowIdx}", $r['sn']);
@@ -264,14 +265,13 @@ class ReportController extends Controller
                     $sheet->setCellValueExplicit("C{$rowIdx}", $r['category'], DataType::TYPE_STRING);
                     $sheet->setCellValueExplicit("D{$rowIdx}", $r['status'], DataType::TYPE_STRING);
                     $sheet->setCellValue("E{$rowIdx}", $r['local_rate']);
-                    $sheet->setCellValue("F{$rowIdx}", $r['foreign_rate']);
-                    $sheet->setCellValue("G{$rowIdx}", $r['bookings_count']);
-                    $sheet->setCellValue("H{$rowIdx}", $r['nights']);
-                    $sheet->setCellValue("I{$rowIdx}", $r['utilization'].'%');
-                    $sheet->setCellValue("J{$rowIdx}", $r['revenue']);
-                    $sheet->getStyle("E{$rowIdx}:F{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
-                    $sheet->getStyle("J{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
-                    $sheet->getStyle("G{$rowIdx}:I{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                    $sheet->setCellValue("F{$rowIdx}", $r['bookings_count']);
+                    $sheet->setCellValue("G{$rowIdx}", $r['nights']);
+                    $sheet->setCellValue("H{$rowIdx}", $r['utilization'].'%');
+                    $sheet->setCellValue("I{$rowIdx}", $r['revenue']);
+                    $sheet->getStyle("E{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                    $sheet->getStyle("I{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                    $sheet->getStyle("F{$rowIdx}:H{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 }
 
                 $style = [
@@ -295,8 +295,9 @@ class ReportController extends Controller
                 $sheet->setCellValue("A{$rowIdx}", 'TOTAL');
                 $sheet->setCellValue("H{$rowIdx}", $report['totals']['days']);
                 $sheet->setCellValue("K{$rowIdx}", $report['totals']['amount']);
+                $sheet->setCellValue("L{$rowIdx}", $report['totals']['refund']);
                 $sheet->getStyle("H{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("K{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                $sheet->getStyle("K{$rowIdx}:L{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
             } elseif ($type === 'payments') {
                 $sheet->mergeCells("A{$rowIdx}:H{$rowIdx}");
                 $sheet->setCellValue("A{$rowIdx}", 'TOTAL');
@@ -315,13 +316,13 @@ class ReportController extends Controller
                 $sheet->setCellValue("I{$rowIdx}", $report['totals']['amount']);
                 $sheet->getStyle("I{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
             } else {
-                $sheet->mergeCells("A{$rowIdx}:F{$rowIdx}");
+                $sheet->mergeCells("A{$rowIdx}:E{$rowIdx}");
                 $sheet->setCellValue("A{$rowIdx}", 'TOTAL');
-                $sheet->setCellValue("G{$rowIdx}", $report['totals']['bookings']);
-                $sheet->setCellValue("H{$rowIdx}", $report['totals']['nights']);
-                $sheet->setCellValue("J{$rowIdx}", $report['totals']['revenue']);
-                $sheet->getStyle("G{$rowIdx}:H{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("J{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                $sheet->setCellValue("F{$rowIdx}", $report['totals']['bookings']);
+                $sheet->setCellValue("G{$rowIdx}", $report['totals']['nights']);
+                $sheet->setCellValue("I{$rowIdx}", $report['totals']['revenue']);
+                $sheet->getStyle("F{$rowIdx}:G{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("I{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
             }
 
             $sheet->getStyle("A{$rowIdx}:{$lastCol}{$rowIdx}")->applyFromArray([

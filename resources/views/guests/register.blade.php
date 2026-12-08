@@ -90,7 +90,7 @@
                 <span class="small text-muted">Fields marked <span class="text-danger">*</span> are required</span>
             </div>
             <div class="card-body">
-                <form action="{{ route('guests.store') }}" method="POST" name="validity" class="shl-form" onsubmit="return checkGuestDate();">
+                <form id="guestRegistrationForm" action="{{ route('guests.store') }}" method="POST" name="validity" class="shl-form" onsubmit="return checkGuestDate();">
                     @csrf
 
                     <!-- Section 1: Personal Details -->
@@ -198,8 +198,8 @@
                             <label for="nation">Nationality <span class="text-danger">*</span></label>
                             <select id="nation" name="nation" class="form-control nationality" required>
                                 <option value="">Select nationality</option>
-                                <option value="Tanzanian" {{ $selectedNation === 'Tanzanian' ? 'selected' : '' }}>Tanzanian (Local - TZS)</option>
-                                <option value="Foreigner" {{ $selectedNation === 'Foreigner' ? 'selected' : '' }}>Foreigner (International - USD)</option>
+                                <option value="Tanzanian" {{ $selectedNation === 'Tanzanian' ? 'selected' : '' }}>Tanzanian</option>
+                                <option value="Foreigner" {{ $selectedNation === 'Foreigner' ? 'selected' : '' }}>Foreigner</option>
                             </select>
                         </div>
                         <div class="col-12 col-sm-6 form-group">
@@ -237,11 +237,7 @@
                                 @if($selectedNation)
                                     @foreach($roomTypes as $rt)
                                         <option value="{{ $rt->roomtypeID }}" {{ (string) old('roomtype') === (string) $rt->roomtypeID ? 'selected' : '' }}>
-                                            @if($selectedNation === 'Tanzanian')
-                                                {{ $rt->name }} - TZS. {{ number_format((float) $rt->pricepernight) }}
-                                            @else
-                                                {{ $rt->name }} - USD. {{ number_format((float) $rt->pricepernightForeigner) }}
-                                            @endif
+                                            {{ $rt->name }} - TZS. {{ number_format((float) $rt->pricepernight) }}
                                         </option>
                                     @endforeach
                                 @endif
@@ -264,9 +260,28 @@
                         </div>
                     </div>
 
+                    <!-- Live Room Availability Check Panel -->
+                    <div class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 0.6rem;">
+                            <div>
+                                <div class="font-weight-bold text-dark" style="font-size: 0.88rem;">
+                                    <i class="la la-bed text-danger mr-1"></i> Room Availability Check
+                                </div>
+                                <div class="small text-muted">Verify open rooms for the selected Special Rate and stay dates before submitting.</div>
+                            </div>
+                            <button type="button" id="checkRoomBeforeSubmitBtn" class="btn btn-sm btn-outline-primary">
+                                <i class="la la-search"></i> Check Room Availability
+                            </button>
+                        </div>
+                        <div id="roomCheckResultBox" class="mt-2 pt-2 border-top d-none"></div>
+                    </div>
+
                     <div class="d-flex flex-wrap justify-content-end pt-3 mt-2 border-top" style="gap: 0.6rem;">
+                        <button type="button" id="cancelBookingActionBtn" class="btn btn-outline-danger">
+                            <i class="la la-times-circle"></i> Cancel Booking
+                        </button>
                         @if($foundGuest)
-                            <a href="{{ route('guests.create') }}" class="btn btn-shl-secondary">Cancel</a>
+                            <a href="{{ route('guests.create') }}" class="btn btn-shl-secondary">Reset Search</a>
                         @else
                             <button class="btn btn-shl-secondary" type="reset" id="resetRegFormBtn">Clear Form</button>
                         @endif
@@ -343,13 +358,11 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('assets/js/searchable-select.js') }}?v={{ filemtime(public_path('assets/js/searchable-select.js')) }}"></script>
 @php
     $roomRatesMap = $roomTypes->keyBy('roomtypeID')->map(function ($rt) {
         return [
             'name' => $rt->name,
-            'local' => (float) $rt->pricepernight,
-            'foreigner' => (float) $rt->pricepernightForeigner,
+            'rate' => (float) $rt->pricepernight,
         ];
     });
 @endphp
@@ -360,6 +373,68 @@
         const parts = dateStr.split('-').map(Number);
         const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
         return dt.toISOString().split('T')[0];
+    }
+
+    let lastCheckedAvailability = null;
+    let bypassNoRoomConfirm = false;
+
+    function runRoomAvailabilityCheck(showAlertOnMissing) {
+        const roomtypeId = $('#roomtype').val();
+        const dateIn = $('#datein').val();
+        const dateOut = $('#dateout').val();
+        const box = $('#roomCheckResultBox');
+
+        if (!roomtypeId || !dateIn || !dateOut) {
+            lastCheckedAvailability = null;
+            box.addClass('d-none').empty();
+            if (showAlertOnMissing) {
+                Swal.fire({
+                    text: 'Please select Nationality, Special Rate, Check-In Date, and Check-Out Date first.',
+                    icon: 'info'
+                });
+            }
+            return;
+        }
+
+        if (dateOut <= dateIn) {
+            lastCheckedAvailability = null;
+            box.addClass('d-none').empty();
+            return;
+        }
+
+        box.removeClass('d-none').html('<div class="small text-muted"><i class="la la-spinner la-spin"></i> Checking available rooms...</div>');
+
+        $.post("{{ route('ajax.checkRooms') }}", {
+            roomtype_id: roomtypeId,
+            datein: dateIn,
+            dateout: dateOut
+        }).done(function (res) {
+            lastCheckedAvailability = res.availableCount;
+            if (res.availableCount > 0) {
+                const chips = (res.rooms || []).map(function (r) {
+                    return '<span class="status-pill confirm">#' + $('<div>').text(r.roomnumber).html() + '</span>';
+                }).join(' ');
+
+                box.html(
+                    '<div class="d-flex flex-wrap align-items-center justify-content-between mb-2" style="gap:0.5rem;">' +
+                        '<span class="status-pill paid"><i class="la la-check-circle"></i> ' + res.availableCount + ' Room(s) Available in ' + $('<div>').text(res.categoryName).html() + '</span>' +
+                        '<span class="small text-success font-weight-bold">Ready to submit booking</span>' +
+                    '</div>' +
+                    '<div class="d-flex flex-wrap" style="gap:0.35rem;">' + chips + '</div>'
+                );
+            } else {
+                box.html(
+                    '<div class="alert alert-warning mb-0 py-2 px-3" style="border-radius:8px; font-size:0.84rem;">' +
+                        '<i class="la la-exclamation-triangle mr-1"></i> ' +
+                        '<strong>No rooms available</strong> in ' + $('<div>').text(res.categoryName).html() + ' for ' + dateIn + ' to ' + dateOut + '. ' +
+                        'You can select a different rate/dates or click <strong>Cancel Booking</strong>.' +
+                    '</div>'
+                );
+            }
+        }).fail(function () {
+            lastCheckedAvailability = null;
+            box.addClass('d-none').empty();
+        });
     }
 
     function checkGuestDate() {
@@ -374,6 +449,26 @@
             document.getElementById('dateout').focus();
             return false;
         }
+
+        if (lastCheckedAvailability === 0 && !bypassNoRoomConfirm) {
+            Swal.fire({
+                title: 'No Rooms Available',
+                text: 'No active rooms are currently available for the selected rate and dates. Do you still want to submit this booking or cancel?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#c81e2b',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Yes, Submit Anyway',
+                cancelButtonText: 'Cancel'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    bypassNoRoomConfirm = true;
+                    document.getElementById('guestRegistrationForm').submit();
+                }
+            });
+            return false;
+        }
+
         return true;
     }
 
@@ -410,9 +505,8 @@
         const rtId = $('#roomtype').val();
         const rt = roomRatesMap[rtId];
         if (rt && nation) {
-            const isLocal = nation === 'Tanzanian';
-            const currency = isLocal ? 'TZS.' : 'USD.';
-            const rate = isLocal ? rt.local : rt.foreigner;
+            const currency = 'TZS.';
+            const rate = rt.rate;
             $('#sumRate').text(rt.name + ' (' + currency + ' ' + rate.toLocaleString() + '/night)');
             if (nights > 0) {
                 $('#sumTotal').text(currency + ' ' + (rate * nights).toLocaleString());
@@ -428,6 +522,8 @@
     $(document).ready(function () {
         $(".nationality").change(function () {
             const nationality = $(this).val();
+            lastCheckedAvailability = null;
+            $('#roomCheckResultBox').addClass('d-none').empty();
             $.post("{{ route('ajax.countries') }}", { nationality: nationality }, function (html) {
                 $(".nation").html(html);
                 window.refreshSearchableSelect(document.getElementById('country'));
@@ -446,6 +542,7 @@
                 $(".room").html(html);
             });
             updateBookingSummary();
+            runRoomAvailabilityCheck(false);
         });
 
         $('#datein').on('change', function () {
@@ -456,12 +553,40 @@
                 $('#dateout').val(minOut);
             }
             updateBookingSummary();
+            runRoomAvailabilityCheck(false);
         });
 
-        $('#title, #fname, #lname, #phone, #adult, #children, #country, #dateout').on('input change', updateBookingSummary);
+        $('#dateout').on('change', function () {
+            updateBookingSummary();
+            runRoomAvailabilityCheck(false);
+        });
+
+        $('#checkRoomBeforeSubmitBtn').on('click', function () {
+            runRoomAvailabilityCheck(true);
+        });
+
+        $('#cancelBookingActionBtn').on('click', function () {
+            Swal.fire({
+                title: 'Cancel Booking?',
+                text: 'Discard this guest booking form and clear all entered details?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#c81e2b',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Yes, Cancel Booking'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    window.location.href = "{{ route('guests.create') }}";
+                }
+            });
+        });
+
+        $('#title, #fname, #lname, #phone, #adult, #children, #country').on('input change', updateBookingSummary);
 
         $('#resetRegFormBtn').on('click', function () {
             setTimeout(function () {
+                lastCheckedAvailability = null;
+                $('#roomCheckResultBox').addClass('d-none').empty();
                 window.refreshSearchableSelect(document.getElementById('title'));
                 window.refreshSearchableSelect(document.getElementById('country'));
                 updateBookingSummary();
@@ -469,6 +594,9 @@
         });
 
         updateBookingSummary();
+        if ($('#roomtype').val()) {
+            runRoomAvailabilityCheck(false);
+        }
     });
 
     @if($searchToast)

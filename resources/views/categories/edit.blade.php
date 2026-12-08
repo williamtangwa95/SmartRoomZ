@@ -49,13 +49,9 @@
                             <label for="description">Room Description <span class="text-danger">*</span></label>
                             <textarea id="description" class="form-control" name="description" rows="3" required>{{ old('description', $category->description) }}</textarea>
                         </div>
-                        <div class="col-12 col-md-6 form-group">
+                        <div class="col-12 form-group">
                             <label for="pricepernight">Price per Night (TZS) <span class="text-danger">*</span></label>
                             <input id="pricepernight" type="number" step="0.01" min="0" name="pricepernight" value="{{ old('pricepernight', $category->pricepernight) }}" class="form-control" required>
-                        </div>
-                        <div class="col-12 col-md-6 form-group">
-                            <label for="Foreigner">Foreigner Price per Night (USD) <span class="text-danger">*</span></label>
-                            <input id="Foreigner" type="number" step="0.01" min="0" name="Foreigner" value="{{ old('Foreigner', $category->pricepernightForeigner) }}" class="form-control" required>
                         </div>
                     </div>
 

@@ -2221,3 +2221,188 @@ body.login-page {
 .swal2-container {
     z-index: 20000 !important;
 }
+
+/* Global Searchable Select */
+.shl-select-wrap {
+    position: relative;
+    width: 100%;
+    display: block;
+}
+
+.shl-select-native {
+    position: absolute !important;
+    opacity: 0 !important;
+    width: 1px !important;
+    height: 1px !important;
+    pointer-events: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: hidden !important;
+}
+
+.shl-select-trigger {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.45rem 2.1rem 0.45rem 0.78rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #1e293b;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.55rem;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.shl-select-trigger:hover:not(:disabled) {
+    border-color: #94a3b8;
+}
+
+.shl-select-trigger:focus,
+.shl-select-wrap.is-open .shl-select-trigger {
+    outline: none;
+    border-color: var(--shl-crimson, #c81e2b);
+    box-shadow: 0 0 0 3px rgba(200, 30, 43, 0.12);
+}
+
+.shl-select-trigger:disabled {
+    background-color: #f1f5f9;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+.shl-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: block;
+    width: 100%;
+}
+
+.shl-select-caret {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.85rem;
+    color: #475569;
+    pointer-events: none;
+    transition: transform 0.15s ease;
+}
+
+.shl-select-wrap.is-open .shl-select-caret {
+    transform: translateY(-50%) rotate(180deg);
+}
+
+.shl-select-menu {
+    position: fixed;
+    z-index: 2500;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.6rem;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+    display: none;
+    overflow: hidden;
+    min-width: 180px;
+}
+
+.shl-select-wrap.is-open .shl-select-menu {
+    display: block;
+}
+
+.shl-select-search-box {
+    padding: 0.5rem;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    position: relative;
+}
+
+.shl-select-search-input {
+    width: 100%;
+    height: 34px;
+    padding: 0.35rem 1.85rem 0.35rem 0.65rem;
+    font-size: 0.86rem;
+    color: #1e293b;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.45rem;
+    outline: none;
+}
+
+.shl-select-search-input:focus {
+    border-color: var(--shl-crimson, #c81e2b);
+    box-shadow: 0 0 0 2px rgba(200, 30, 43, 0.1);
+}
+
+.shl-select-search-clear {
+    position: absolute;
+    right: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.2rem;
+    display: none;
+}
+
+.shl-select-search-clear.is-visible {
+    display: block;
+}
+
+.shl-select-options {
+    list-style: none;
+    margin: 0;
+    padding: 0.3rem 0;
+    max-height: 230px;
+    overflow-y: auto;
+}
+
+.shl-select-option {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.88rem;
+    color: #1e293b;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background-color 0.1s ease;
+}
+
+.shl-select-option:hover,
+.shl-select-option.is-highlighted {
+    background-color: #f1f5f9;
+}
+
+.shl-select-option.is-selected {
+    background-color: rgba(200, 30, 43, 0.08);
+    color: #c81e2b;
+    font-weight: 600;
+}
+
+.shl-select-option.is-disabled {
+    color: #94a3b8;
+    cursor: not-allowed;
+    background-color: transparent;
+}
+
+.shl-select-empty {
+    padding: 0.65rem 0.85rem;
+    font-size: 0.84rem;
+    color: #64748b;
+    text-align: center;
+}
+

@@ -168,6 +168,7 @@
                                     <td>{{ $row['booking_status'] }}</td>
                                     <td>{{ $row['payment_status'] }}</td>
                                     <td class="num"><strong>{{ $row['currency'] }} {{ number_format($row['amount']) }}</strong></td>
+                                    <td class="num">{{ $row['refund'] > 0 ? $row['currency'].' '.number_format($row['refund']) : '—' }}</td>
                                 </tr>
                             @elseif($report['type'] === 'payments')
                                 <tr>
@@ -213,7 +214,6 @@
                                     <td>{{ $row['category'] }}</td>
                                     <td>{{ $row['status'] }}</td>
                                     <td class="num">{{ number_format($row['local_rate']) }}</td>
-                                    <td class="num">${{ number_format($row['foreign_rate']) }}</td>
                                     <td class="ctr">{{ $row['bookings_count'] }}</td>
                                     <td class="ctr">{{ $row['nights'] }}</td>
                                     <td class="ctr">{{ $row['utilization'] }}%</td>
@@ -234,6 +234,7 @@
                                     <th class="ctr">{{ $report['totals']['days'] }}</th>
                                     <th colspan="2"></th>
                                     <th class="num">{{ number_format($report['totals']['amount']) }}</th>
+                                    <th class="num">{{ number_format($report['totals']['refund']) }}</th>
                                 </tr>
                             @elseif($report['type'] === 'payments')
                                 <tr>
@@ -254,7 +255,7 @@
                                 </tr>
                             @else
                                 <tr>
-                                    <th colspan="6" class="num">TOTAL</th>
+                                    <th colspan="5" class="num">TOTAL</th>
                                     <th class="ctr">{{ $report['totals']['bookings'] }}</th>
                                     <th class="ctr">{{ $report['totals']['nights'] }}</th>
                                     <th></th>

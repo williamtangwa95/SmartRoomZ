@@ -49,7 +49,7 @@ class CategoryController extends Controller
             'capacity' => ['required', 'integer', 'min:1'],
             'description' => ['required', 'string', 'max:255'],
             'pricepernight' => ['required', 'numeric', 'min:0'],
-            'pricepernightForeigner' => ['required', 'numeric', 'min:0'],
+            'pricepernightForeigner' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         if (RoomType::query()->where('name', $validated['roomtype_name'])->exists()) {
@@ -64,7 +64,7 @@ class CategoryController extends Controller
                 'name' => $validated['roomtype_name'],
                 'description' => $validated['description'],
                 'pricepernight' => (string) $validated['pricepernight'],
-                'pricepernightForeigner' => (string) $validated['pricepernightForeigner'],
+                'pricepernightForeigner' => (string) ($validated['pricepernightForeigner'] ?? 0),
                 'capacity' => $validated['capacity'],
             ]);
 
@@ -95,7 +95,7 @@ class CategoryController extends Controller
             'capacity' => ['required', 'integer', 'min:1'],
             'description' => ['required', 'string', 'max:255'],
             'pricepernight' => ['required', 'numeric', 'min:0'],
-            'Foreigner' => ['required', 'numeric', 'min:0'],
+            'Foreigner' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         if ($validated['roomtype_name'] !== $category->name) {
@@ -116,7 +116,7 @@ class CategoryController extends Controller
             'name' => $validated['roomtype_name'],
             'description' => $validated['description'],
             'pricepernight' => (string) $validated['pricepernight'],
-            'pricepernightForeigner' => (string) $validated['Foreigner'],
+            'pricepernightForeigner' => (string) ($validated['Foreigner'] ?? $category->pricepernightForeigner ?? 0),
             'capacity' => $validated['capacity'],
         ]);
 

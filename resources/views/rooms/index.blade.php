@@ -123,8 +123,7 @@
                                 <th>Room</th>
                                 <th>Category &amp; Description</th>
                                 <th class="text-center">Capacity</th>
-                                <th class="text-right">Local (TZS)</th>
-                                <th class="text-right">Foreigner (USD)</th>
+                                <th class="text-right">Rate (TZS)</th>
                                 <th>Status</th>
                                 <th class="text-right">Action</th>
                             </tr>
@@ -148,9 +147,6 @@
                                     </td>
                                     <td class="text-right font-weight-bold text-nowrap">
                                         TZS {{ number_format((float) $room->roomType?->pricepernight) }}
-                                    </td>
-                                    <td class="text-right font-weight-bold text-primary text-nowrap">
-                                        USD {{ number_format((float) $room->roomType?->pricepernightForeigner) }}
                                     </td>
                                     <td>
                                         <span class="status-pill {{ $isActive ? 'confirm' : 'cancel' }}">{{ $room->status }}</span>

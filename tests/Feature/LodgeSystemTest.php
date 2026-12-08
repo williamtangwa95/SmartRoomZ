@@ -82,7 +82,7 @@ class LodgeSystemTest extends TestCase
             'dateout' => $tomorrow,
         ])->assertOk()->assertSee('Guest Booked List');
 
-        $this->getJson("/lodge-status?datein={$today}&dateout={$tomorrow}", [
+        $this->getJson("/lodge-status?datein={$today}&dateout={$tomorrow}&roomtype_id=11", [
             'X-Requested-With' => 'XMLHttpRequest',
         ])->assertOk()->assertJsonStructure(['periodLabel', 'isFiltered', 'html']);
 
@@ -762,5 +762,578 @@ class LodgeSystemTest extends TestCase
             'password' => 'secret123',
         ])->assertRedirect();
         $this->assertGuest();
+    }
+
+    public function test_inhouse_room_release_makes_room_available_with_audit_trail(): void
+    {
+        $receptionist = Staff::query()->where('roleID', 3)->firstOrFail();
+        $this->actingAs($receptionist);
+
+        $today = Carbon::now('Africa/Nairobi')->toDateString();
+        $tomorrow = Carbon::now('Africa/Nairobi')->addDay()->toDateString();
+
+        // Create & confirm a paid in-house stay
+        $this->post('/guests/store', [
+            'title' => 'Mrs.',
+            'fname' => 'Sarah',
+            'lname' => 'Mushi',
+            'gender' => 'Female',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0712990011',
+            'dob' => '1993-04-10',
+            'tribe' => 'Pare',
+            'occupation' => 'Teacher',
+            'travel_from' => 'Same',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertRedirect('/bookings');
+
+        $booking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $room = Room::query()->where('roomtypeID', 11)->where('roomnumber', '!=', 'Default')->firstOrFail();
+
+        $this->post("/bookings/{$booking->bookingID}/complete-confirm", [
+            'newrate2' => 11,
+            'roomID' => $room->roomID,
+            'bookingstatus' => 'confirm',
+        ])->assertRedirect('/payments/confirm');
+
+        $payment = Payment::query()->where('bookingID', $booking->bookingID)->firstOrFail();
+        $this->post("/payments/{$payment->paymentID}/full", [
+            'paymentMethod' => 'Cash',
+            'paymentStatus' => 'Paid',
+        ])->assertRedirect('/payments');
+
+        // Booking is currently in-house
+        $this->get('/inhouse')->assertOk()->assertSee('Sarah Mushi')->assertSee('release-room-btn');
+        $this->get("/inhouse/{$booking->bookingID}")->assertOk()->assertSee('Release Room');
+
+        // Release requires a reason
+        $this->post("/inhouse/{$booking->bookingID}/release", ['release_reason' => ''])
+            ->assertSessionHasErrors('release_reason');
+
+        // Over-refund (> total paid) is rejected without releasing
+        $this->post("/inhouse/{$booking->bookingID}/release", [
+            'release_reason' => 'Too much refund',
+            'refund_amount' => 999999,
+            'refund_method' => 'Cash',
+        ])->assertRedirect();
+        $this->assertEquals('confirm', $booking->fresh()->bookingstatus);
+
+        // Release with reason and partial refund records audit trail + refund and frees the room
+        $this->post("/inhouse/{$booking->bookingID}/release", [
+            'release_reason' => 'Guest checked out early',
+            'refund_amount' => 10000,
+            'refund_method' => 'Mobile Money',
+        ])->assertRedirect('/inhouse');
+
+        $booking->refresh();
+        $this->assertEquals('released', $booking->bookingstatus);
+        $this->assertEquals('Guest checked out early', $booking->release_reason);
+        $this->assertEquals($receptionist->staffID, $booking->released_by);
+        $this->assertEquals(10000.00, (float) $booking->refund_amount);
+        $this->assertEquals('Mobile Money', $booking->refund_method);
+        $this->assertNotNull($booking->released_at);
+
+        // No longer in-house, and room is back in Rooms Available
+        $this->get('/inhouse')->assertOk()->assertDontSee('Sarah Mushi');
+        $availableIds = app(\App\Services\LodgeQueryService::class)->getAvailableRooms()->pluck('roomID')->all();
+        $this->assertContains($room->roomID, $availableIds);
+
+        // Payment record stays visible on /payments and details show release + refund audit info
+        $this->get('/payments')->assertOk()->assertSee('Sarah Mushi');
+        $this->get("/inhouse/{$booking->bookingID}")->assertOk()
+            ->assertSee('Room Released')
+            ->assertSee('Guest checked out early')
+            ->assertSee($receptionist->full_name)
+            ->assertSee('10,000')
+            ->assertSee('Mobile Money');
+
+        // Owner sees refund amount in Booking Report
+        $owner = Staff::query()->where('roleID', 1)->firstOrFail();
+        $this->actingAs($owner);
+        $this->get('/reports?type=bookings&period=this_month')
+            ->assertOk()
+            ->assertSee('Sarah Mushi')
+            ->assertSee('10,000');
+    }
+
+    public function test_booking_availability_popup_upgrade_and_direct_payment(): void
+    {
+        $receptionist = Staff::query()->where('roleID', 3)->firstOrFail();
+        $this->actingAs($receptionist);
+
+        $today = Carbon::now('Africa/Nairobi')->toDateString();
+        $tomorrow = Carbon::now('Africa/Nairobi')->addDay()->toDateString();
+
+        // Register a pending booking in Junior (12, 20,000/night)
+        $this->post('/guests/store', [
+            'title' => 'Mr.',
+            'fname' => 'Peter',
+            'lname' => 'Mushi',
+            'gender' => 'Male',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711334455',
+            'dob' => '1990-02-02',
+            'tribe' => 'Chagga',
+            'occupation' => 'Trader',
+            'travel_from' => 'Moshi',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 12,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertRedirect('/bookings');
+
+        $booking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+
+        // /bookings renders Check Room Availability button
+        $this->get('/bookings')->assertOk()->assertSee('Check Room Availability')->assertSee('check-availability-btn');
+
+        // AJAX availability check for current category (12) and upgraded category (11 = Executive, 30,000/night)
+        $this->getJson("/bookings/{$booking->bookingID}/availability")
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('booking.selectedRoomTypeID', 12);
+
+        $upgradeJson = $this->getJson("/bookings/{$booking->bookingID}/availability?roomtype_id=11")
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('booking.selectedRoomTypeID', 11)
+            ->assertJsonPath('booking.totalPrice', 30000);
+
+        $execRoomId = $upgradeJson->json('availableRooms.0.roomID');
+        $this->assertNotNull($execRoomId);
+
+        // Confirm + Upgrade to Executive + Full Pay directly from popup
+        $this->post("/bookings/{$booking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $execRoomId,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Mobile Money',
+        ])->assertRedirect('/payments');
+
+        $booking->refresh();
+        $this->assertEquals('confirm', $booking->bookingstatus);
+        $this->assertEquals($execRoomId, $booking->roomID);
+        $this->assertEquals(30000.00, (float) $booking->totalprice);
+        $this->assertEquals('Paid', $booking->payment->paymentstatus);
+        $this->get('/inhouse')->assertOk()->assertSee('Peter Mushi');
+
+        // Second pending booking: Confirm + Advance Pay directly from popup
+        $this->post('/guests/store', [
+            'title' => 'Ms.',
+            'fname' => 'Anna',
+            'lname' => 'Juma',
+            'gender' => 'Female',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711556677',
+            'dob' => '1994-06-15',
+            'tribe' => 'Luguru',
+            'occupation' => 'Nurse',
+            'travel_from' => 'Dodoma',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 12,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertRedirect('/bookings');
+
+        $booking2 = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $juniorRoomId = $this->getJson("/bookings/{$booking2->bookingID}/availability")
+            ->assertOk()
+            ->json('availableRooms.0.roomID');
+
+        $this->post("/bookings/{$booking2->bookingID}/confirm-and-pay", [
+            'newrate2' => 12,
+            'roomID' => $juniorRoomId,
+            'action_mode' => 'advance_pay',
+            'paymentMethod' => 'Cash',
+            'adv_amount' => 10000,
+            'remarks' => 'Popup deposit',
+        ])->assertRedirect('/payments');
+
+        $booking2->refresh();
+        $this->assertEquals('confirm', $booking2->bookingstatus);
+        $this->assertEquals('Advance', $booking2->payment->paymentstatus);
+        $this->get('/inhouse')->assertOk()->assertSee('Anna Juma');
+        // Pre-submit room availability check on Guest Registration (/ajax/check-rooms)
+        $this->get('/guests/register')->assertOk()
+            ->assertSee('Check Room Availability')
+            ->assertSee('Cancel Booking');
+
+        $this->postJson('/ajax/check-rooms', [
+            'roomtype_id' => 11,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('categoryName', 'Executive')
+            ->assertJsonStructure(['ok', 'categoryName', 'rate', 'availableCount', 'rooms']);
+
+        // Foreigner nationality also uses TZS room rates, and USD/Foreigner rate columns are removed
+        $this->post('/ajax/room-rates', ['nationality' => 'Foreigner'])
+            ->assertOk()
+            ->assertSee('TZS.')
+            ->assertDontSee('USD.');
+        $this->get('/lodge-status')->assertOk()->assertDontSee('Foreigner (USD)');
+
+        $owner = Staff::query()->where('roleID', 1)->firstOrFail();
+        $this->actingAs($owner);
+        $this->get('/categories')->assertOk()->assertDontSee('Foreigner Rate (USD)');
+        $this->get('/rooms')->assertOk()->assertDontSee('Foreigner (USD)');
+    }
+
+    public function test_coming_inhouse_shows_future_confirmed_and_paid_bookings(): void
+    {
+        $receptionist = Staff::query()->where('roleID', 3)->firstOrFail();
+        $this->actingAs($receptionist);
+
+        $futureIn = Carbon::now('Africa/Nairobi')->addDays(2)->toDateString();
+        $futureOut = Carbon::now('Africa/Nairobi')->addDays(4)->toDateString();
+
+        // 1. Future confirmed + paid booking -> MUST appear in /coming-inhouse
+        $this->post('/guests/store', [
+            'title' => 'Mr.',
+            'fname' => 'FuturePaid',
+            'lname' => 'Guest',
+            'gender' => 'Male',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711889900',
+            'dob' => '1991-03-03',
+            'tribe' => 'Sukuma',
+            'occupation' => 'Doctor',
+            'travel_from' => 'Mwanza',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $futureIn,
+            'dateout' => $futureOut,
+        ])->assertRedirect('/bookings');
+
+        $paidFutureBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $room1 = Room::query()->where('roomtypeID', 11)->where('roomnumber', '!=', 'Default')->firstOrFail();
+
+        $this->post("/bookings/{$paidFutureBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $room1->roomID,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Cash',
+        ])->assertRedirect('/payments');
+
+        // 2. Future confirmed + Waiting (unpaid) booking -> must NOT appear in /coming-inhouse
+        $this->post('/guests/store', [
+            'title' => 'Ms.',
+            'fname' => 'FutureUnpaid',
+            'lname' => 'Guest',
+            'gender' => 'Female',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711889911',
+            'dob' => '1992-04-04',
+            'tribe' => 'Haya',
+            'occupation' => 'Lawyer',
+            'travel_from' => 'Bukoba',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 12,
+            'datein' => $futureIn,
+            'dateout' => $futureOut,
+        ])->assertRedirect('/bookings');
+
+        $unpaidFutureBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $room2 = Room::query()->where('roomtypeID', 12)->where('roomnumber', '!=', 'Default')->firstOrFail();
+
+        $this->post("/bookings/{$unpaidFutureBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 12,
+            'roomID' => $room2->roomID,
+            'action_mode' => 'confirm_only',
+        ])->assertRedirect('/payments/confirm');
+
+        // Verify sidebar link & Coming In-House filtering + Reschedule button
+        $this->get('/')->assertOk()->assertSee('href="'.url('/coming-inhouse').'"', false);
+        $this->get('/coming-inhouse')->assertOk()
+            ->assertSee('Coming In-House Guests')
+            ->assertSee('FuturePaid Guest')
+            ->assertSee('reschedule-btn')
+            ->assertDontSee('FutureUnpaid Guest');
+        $this->get('/inhouse')->assertOk()->assertDontSee('FuturePaid Guest');
+
+        // Reschedule availability check returns true for open dates
+        $newIn = Carbon::now('Africa/Nairobi')->addDays(5)->toDateString();
+        $newOut = Carbon::now('Africa/Nairobi')->addDays(8)->toDateString();
+        $this->getJson("/coming-inhouse/{$paidFutureBooking->bookingID}/availability?datein={$newIn}&dateout={$newOut}")
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('roomAvailable', true);
+
+        // Reschedule FuturePaid Guest to a 3-night future window (e.g. +5 to +8 days)
+        $this->post("/coming-inhouse/{$paidFutureBooking->bookingID}/reschedule", [
+            'datein' => $newIn,
+            'dateout' => $newOut,
+            'reschedule_reason' => 'Guest requested 3-night extension',
+        ])->assertRedirect('/coming-inhouse');
+
+        $paidFutureBooking->refresh();
+        $this->assertEquals($newIn, $paidFutureBooking->date_in);
+        $this->assertEquals($newOut, $paidFutureBooking->date_out);
+        $this->assertEquals(3, $paidFutureBooking->bookingdays);
+        $this->assertEquals(90000.00, (float) $paidFutureBooking->totalprice);
+        $this->assertEquals('Advance', $paidFutureBooking->payment->fresh()->paymentstatus);
+        $this->assertEquals('Guest requested 3-night extension', $paidFutureBooking->reschedule_reason);
+        $this->assertNotNull($paidFutureBooking->rescheduled_at);
+        $this->assertNotNull($paidFutureBooking->rescheduled_by);
+
+        // Create another confirmed & paid booking on the same room for +10 to +12 days
+        $busyIn = Carbon::now('Africa/Nairobi')->addDays(10)->toDateString();
+        $busyOut = Carbon::now('Africa/Nairobi')->addDays(12)->toDateString();
+        $this->post('/guests/store', [
+            'title' => 'Mr.',
+            'fname' => 'BusyRoom',
+            'lname' => 'Holder',
+            'gender' => 'Male',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711889922',
+            'dob' => '1990-01-01',
+            'tribe' => 'Hehe',
+            'occupation' => 'Driver',
+            'travel_from' => 'Iringa',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $busyIn,
+            'dateout' => $busyOut,
+        ])->assertRedirect('/bookings');
+
+        $busyBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $this->post("/bookings/{$busyBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $room1->roomID,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Cash',
+        ])->assertRedirect('/payments');
+
+        // Checking availability on +10 to +12 detects conflict, and rescheduling onto it is blocked
+        $this->getJson("/coming-inhouse/{$paidFutureBooking->bookingID}/availability?datein={$busyIn}&dateout={$busyOut}")
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('roomAvailable', false);
+
+        $this->post("/coming-inhouse/{$paidFutureBooking->bookingID}/reschedule", [
+            'datein' => $busyIn,
+            'dateout' => $busyOut,
+            'reschedule_reason' => 'Attempted conflicting dates',
+        ])->assertRedirect('/coming-inhouse');
+
+        // Original dates remain untouched (not double-assigned!)
+        $this->assertEquals($newIn, $paidFutureBooking->fresh()->date_in);
+
+        // Downgrade category (netPaid=60,000 from 2-night initial full_pay, newTotal=20,000 for 1 night => 40,000 refund recorded)
+        $downIn = Carbon::now('Africa/Nairobi')->addDays(15)->toDateString();
+        $downOut = Carbon::now('Africa/Nairobi')->addDays(16)->toDateString();
+        $this->getJson("/coming-inhouse/{$paidFutureBooking->bookingID}/availability?datein={$downIn}&dateout={$downOut}&roomtype_id=12")
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('selectedRoomTypeID', 12)
+            ->assertJsonPath('difference', -40000);
+
+        $this->post("/coming-inhouse/{$paidFutureBooking->bookingID}/reschedule", [
+            'datein' => $downIn,
+            'dateout' => $downOut,
+            'roomtype_id' => 12,
+            'roomID' => $room2->roomID,
+            'reschedule_reason' => 'Guest downgraded to Junior Suite',
+            'refund_method' => 'Cash',
+        ])->assertRedirect('/coming-inhouse');
+
+        $paidFutureBooking->refresh();
+        $this->assertEquals($room2->roomID, $paidFutureBooking->roomID);
+        $this->assertEquals(20000.00, (float) $paidFutureBooking->totalprice);
+        $this->assertEquals(40000.00, (float) $paidFutureBooking->refund_amount);
+        $this->assertEquals('Cash', $paidFutureBooking->refund_method);
+        $this->assertEquals('Paid', $paidFutureBooking->payment->fresh()->paymentstatus);
+        $this->assertEquals('Guest downgraded to Junior Suite', $paidFutureBooking->reschedule_reason);
+
+        // Upgrade category back (20,000 -> 30,000 for 1 night) & collect additional 10,000 now
+        $this->post("/coming-inhouse/{$paidFutureBooking->bookingID}/reschedule", [
+            'datein' => $downIn,
+            'dateout' => $downOut,
+            'roomtype_id' => 11,
+            'roomID' => $room1->roomID,
+            'reschedule_reason' => 'Guest upgraded back to Executive',
+            'additional_pay_now' => '1',
+            'additional_payment_method' => 'Mobile Money',
+        ])->assertRedirect('/coming-inhouse');
+
+        $paidFutureBooking->refresh();
+        $this->assertEquals($room1->roomID, $paidFutureBooking->roomID);
+        $this->assertEquals(30000.00, (float) $paidFutureBooking->totalprice);
+        $this->assertEquals('Paid', $paidFutureBooking->payment->fresh()->paymentstatus);
+        $this->assertEquals(70000.00, (float) $paidFutureBooking->payment->advances()->sum('adv_Amount'));
+
+        $this->get("/inhouse/{$paidFutureBooking->bookingID}")
+            ->assertOk()
+            ->assertSee('Booking Rescheduled')
+            ->assertSee('Guest upgraded back to Executive');
+    }
+
+    public function test_room_swap_works_on_inhouse_and_coming_inhouse_with_conflict_check_and_reason(): void
+    {
+        $staff = Staff::query()->firstOrFail();
+        $this->actingAs($staff);
+
+        // Ensure at least 3 active rooms in category 11 (Executive)
+        $existingRooms = Room::query()
+            ->where('roomtypeID', 11)
+            ->where('roomnumber', '!=', 'Default')
+            ->orderBy('roomID')
+            ->get();
+
+        while ($existingRooms->count() < 3) {
+            $newRoom = Room::create([
+                'roomnumber' => 'E'.(900 + $existingRooms->count()),
+                'status' => 'active',
+                'hotelID' => $staff->hotelID,
+                'roomtypeID' => 11,
+            ]);
+            $existingRooms->push($newRoom);
+        }
+
+        $roomA = $existingRooms[0];
+        $roomB = $existingRooms[1];
+        $roomC = $existingRooms[2];
+
+        // 1. Current In-House booking on Room A (today -> +2 days)
+        $today = Carbon::now('Africa/Nairobi')->toDateString();
+        $inhouseOut = Carbon::now('Africa/Nairobi')->addDays(2)->toDateString();
+
+        $this->post('/guests/store', [
+            'title' => 'Mr.',
+            'fname' => 'InhouseSwap',
+            'lname' => 'Guest',
+            'gender' => 'Male',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711334455',
+            'dob' => '1990-01-01',
+            'tribe' => 'Chagga',
+            'occupation' => 'Engineer',
+            'travel_from' => 'Arusha',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $today,
+            'dateout' => $inhouseOut,
+        ])->assertRedirect('/bookings');
+
+        $inhouseBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $this->post("/bookings/{$inhouseBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $roomA->roomID,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Cash',
+        ])->assertRedirect('/payments');
+
+        // 2. Coming booking occupying Room B (+1 -> +3 days, overlapping InhouseSwap)
+        $comingIn = Carbon::now('Africa/Nairobi')->addDay()->toDateString();
+        $comingOut = Carbon::now('Africa/Nairobi')->addDays(3)->toDateString();
+
+        $this->post('/guests/store', [
+            'title' => 'Ms.',
+            'fname' => 'ComingBlocker',
+            'lname' => 'Guest',
+            'gender' => 'Female',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711334466',
+            'dob' => '1991-02-02',
+            'tribe' => 'Pare',
+            'occupation' => 'Teacher',
+            'travel_from' => 'Tanga',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $comingIn,
+            'dateout' => $comingOut,
+        ])->assertRedirect('/bookings');
+
+        $comingBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $this->post("/bookings/{$comingBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $roomB->roomID,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Cash',
+        ])->assertRedirect('/payments');
+
+        // Verify Swap button appears on both /inhouse and /coming-inhouse
+        $this->get('/inhouse')->assertOk()->assertSee('swap-room-btn');
+        $this->get('/coming-inhouse')->assertOk()->assertSee('swap-room-btn');
+
+        // Available swap rooms for inhouseBooking must include Room C, NOT Room B (coming blocker) and NOT Room A (current)
+        $swapRes = $this->getJson("/bookings/{$inhouseBooking->bookingID}/swap-rooms")
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+        $availableIds = collect($swapRes->json('availableRooms'))->pluck('roomID')->all();
+        $this->assertContains($roomC->roomID, $availableIds);
+        $this->assertNotContains($roomB->roomID, $availableIds);
+        $this->assertNotContains($roomA->roomID, $availableIds);
+
+        // Attempting to swap into occupied Room B is blocked
+        $this->post("/bookings/{$inhouseBooking->bookingID}/swap", [
+            'new_room_id' => $roomB->roomID,
+            'swap_reason' => 'Attempt swap to occupied room',
+            'redirect_to' => 'inhouse',
+        ])->assertRedirect('/inhouse');
+        $this->assertEquals($roomA->roomID, $inhouseBooking->fresh()->roomID);
+
+        // Swapping into free Room C succeeds with reason & audit fields
+        $this->post("/bookings/{$inhouseBooking->bookingID}/swap", [
+            'new_room_id' => $roomC->roomID,
+            'swap_reason' => 'Guest prefers quieter room #' . $roomC->roomnumber,
+            'redirect_to' => 'inhouse',
+        ])->assertRedirect('/inhouse');
+
+        $inhouseBooking->refresh();
+        $this->assertEquals($roomC->roomID, $inhouseBooking->roomID);
+        $this->assertEquals($roomA->roomID, $inhouseBooking->swapped_from_room_id);
+        $this->assertEquals('Guest prefers quieter room #' . $roomC->roomnumber, $inhouseBooking->swap_reason);
+        $this->assertNotNull($inhouseBooking->swapped_at);
+        $this->assertEquals($staff->staffID, $inhouseBooking->swapped_by);
+
+        $this->get("/inhouse/{$inhouseBooking->bookingID}")
+            ->assertOk()
+            ->assertSee('Room Swapped')
+            ->assertSee('Guest prefers quieter room #' . $roomC->roomnumber);
     }
 }

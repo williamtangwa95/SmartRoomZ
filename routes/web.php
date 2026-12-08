@@ -60,6 +60,8 @@ Route::middleware('auth')->group(function () {
     // Pending Bookings & Confirmation
     Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
     Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
+    Route::get('/bookings/{booking}/availability', [BookingController::class, 'availability'])->name('bookings.availability');
+    Route::post('/bookings/{booking}/confirm-and-pay', [BookingController::class, 'confirmAndPay'])->name('bookings.confirm-and-pay');
     Route::match(['get', 'post'], '/bookings/{booking}/confirm', [BookingController::class, 'showConfirm'])->name('bookings.confirm.show');
     Route::post('/bookings/{booking}/complete-confirm', [BookingController::class, 'confirm'])->name('bookings.confirm.store');
     Route::get('/bookings/{booking}/invoice', [BookingController::class, 'invoice'])->name('bookings.invoice');
@@ -80,7 +82,13 @@ Route::middleware('auth')->group(function () {
 
     // In-House Guests
     Route::get('/inhouse', [InhouseController::class, 'index'])->name('inhouse.index');
+    Route::get('/coming-inhouse', [InhouseController::class, 'coming'])->name('inhouse.coming');
+    Route::get('/coming-inhouse/{booking}/availability', [InhouseController::class, 'rescheduleAvailability'])->name('inhouse.reschedule-availability');
+    Route::post('/coming-inhouse/{booking}/reschedule', [InhouseController::class, 'reschedule'])->name('inhouse.reschedule');
+    Route::get('/bookings/{booking}/swap-rooms', [InhouseController::class, 'swapAvailableRooms'])->name('inhouse.swap-rooms');
+    Route::post('/bookings/{booking}/swap', [InhouseController::class, 'swapRoom'])->name('inhouse.swap');
     Route::get('/inhouse/{booking}', [InhouseController::class, 'show'])->name('inhouse.show');
+    Route::post('/inhouse/{booking}/release', [InhouseController::class, 'release'])->name('inhouse.release');
 
     // Expenses Management
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
@@ -137,6 +145,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/room-rates', [AjaxController::class, 'roomRates'])->name('roomRates');
         Route::post('/default-room', [AjaxController::class, 'defaultRoom'])->name('defaultRoom');
         Route::post('/upgrade-rooms', [AjaxController::class, 'upgradeRooms'])->name('upgradeRooms');
+        Route::post('/check-rooms', [AjaxController::class, 'checkRooms'])->name('checkRooms');
     });
     });
 });

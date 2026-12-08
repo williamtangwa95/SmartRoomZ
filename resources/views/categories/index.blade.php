@@ -118,8 +118,7 @@
                                 <th>Room Category</th>
                                 <th class="text-center">Capacity</th>
                                 <th class="text-center">Rooms</th>
-                                <th class="text-right">Local Rate (TZS)</th>
-                                <th class="text-right">Foreigner Rate (USD)</th>
+                                <th class="text-right">Rate (TZS)</th>
                                 <th class="text-right">Action</th>
                             </tr>
                         </thead>
@@ -142,9 +141,6 @@
                                     </td>
                                     <td class="text-right font-weight-bold text-nowrap">
                                         TZS {{ number_format((float) $category->pricepernight) }}
-                                    </td>
-                                    <td class="text-right font-weight-bold text-primary text-nowrap">
-                                        USD {{ number_format((float) $category->pricepernightForeigner) }}
                                     </td>
                                     <td class="text-right text-nowrap">
                                         <div class="action-btn-group justify-content-end">

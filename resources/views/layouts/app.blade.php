@@ -142,13 +142,23 @@
                         @endif
                     </a>
                 </li>
-                <li class="nav-item {{ request()->routeIs('inhouse.*') ? 'active' : '' }}">
+                <li class="nav-item {{ request()->routeIs('inhouse.index', 'inhouse.show') ? 'active' : '' }}">
                     <a href="{{ route('inhouse.index') }}">
                         <i class="la la-users"></i>
                         <p>In-House</p>
                         @php $inhouseCnt = (int) ($sidebarCounts['countInhouse'] ?? 0); @endphp
                         @if($inhouseCnt > 0)
                             <span class="shl-nav-badge badge-emerald">{{ $inhouseCnt }}</span>
+                        @endif
+                    </a>
+                </li>
+                <li class="nav-item {{ request()->routeIs('inhouse.coming') ? 'active' : '' }}">
+                    <a href="{{ route('inhouse.coming') }}">
+                        <i class="la la-calendar"></i>
+                        <p>Coming In-House</p>
+                        @php $comingCnt = (int) ($sidebarCounts['countComingInhouse'] ?? 0); @endphp
+                        @if($comingCnt > 0)
+                            <span class="shl-nav-badge badge-amber">{{ $comingCnt }}</span>
                         @endif
                     </a>
                 </li>
@@ -416,6 +426,7 @@
 <script src="{{ asset('assets/dataTables/jquery.dataTables.js') }}"></script>
 <script src="{{ asset('assets/dataTables/dataTables.bootstrap.js') }}"></script>
 <script src="{{ asset('assets/js/password-toggle.js') }}?v={{ filemtime(public_path('assets/js/password-toggle.js')) }}"></script>
+<script src="{{ asset('assets/js/searchable-select.js') }}?v={{ filemtime(public_path('assets/js/searchable-select.js')) }}"></script>
 
 <script>
     $.ajaxSetup({
@@ -477,6 +488,49 @@
             }
         }
         $('#newpassword, #confirmpassword').on('input', updatePasswordMatchHint);
+
+        // Auto-format thousands commas on .shl-money-input fields
+        function formatWithCommas(raw) {
+            var cleaned = String(raw || '').replace(/,/g, '').replace(/[^0-9.]/g, '');
+            if (!cleaned) return '';
+            var parts = cleaned.split('.');
+            var intPart = parts[0].replace(/^0+(?=\d)/, '');
+            var formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            return parts.length > 1 ? formattedInt + '.' + parts[1].slice(0, 2) : formattedInt;
+        }
+
+        $('.shl-money-input').each(function () {
+            var v = $(this).val();
+            if (v !== '' && v !== null) {
+                $(this).val(formatWithCommas(v));
+            }
+        });
+
+        $(document).on('input', '.shl-money-input', function () {
+            var el = this;
+            var oldVal = el.value;
+            var selStart = el.selectionStart || 0;
+            var digitsBefore = oldVal.slice(0, selStart).replace(/[^0-9.]/g, '').length;
+
+            var formatted = formatWithCommas(oldVal);
+            if (formatted === oldVal) return;
+            el.value = formatted;
+
+            var pos = 0, seen = 0;
+            while (pos < formatted.length && seen < digitsBefore) {
+                if (/[0-9.]/.test(formatted.charAt(pos))) seen++;
+                pos++;
+            }
+            if (typeof el.setSelectionRange === 'function') {
+                el.setSelectionRange(pos, pos);
+            }
+        });
+
+        $(document).on('submit', 'form', function () {
+            $(this).find('.shl-money-input').each(function () {
+                $(this).val(String($(this).val() || '').replace(/,/g, ''));
+            });
+        });
     });
 </script>
 

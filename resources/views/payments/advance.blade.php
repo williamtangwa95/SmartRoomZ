@@ -117,9 +117,9 @@
                         </div>
                         <div class="col-12 col-sm-6 form-group">
                             <label for="advAmountInput">Advance Amount <span class="text-danger">*</span></label>
-                            <input id="advAmountInput" type="number" step="0.01" min="1" max="{{ $remainingAmount }}"
+                            <input id="advAmountInput" type="text" inputmode="decimal" data-max-amount="{{ $remainingAmount }}"
                                    name="adv_amount" value="{{ old('adv_amount') }}"
-                                   class="form-control" placeholder="Max {{ number_format($remainingAmount) }}" required>
+                                   class="form-control shl-money-input" placeholder="Max {{ number_format($remainingAmount) }}" autocomplete="off" required>
                             <small id="afterPayPreview" class="form-text text-muted mt-1">
                                 Enter up to {{ $currency }} {{ number_format($remainingAmount) }}
                                 &bull; <a href="#" id="fillRemainingBtn" style="font-weight:700;">Pay full remaining</a>
@@ -160,8 +160,9 @@
         const fillBtn = document.getElementById('fillRemainingBtn');
 
         function updatePreview() {
-            const val = parseFloat(input.value || '0');
-            if (!input.value || isNaN(val)) return;
+            const raw = String(input.value || '').replace(/,/g, '');
+            const val = parseFloat(raw || '0');
+            if (!raw || isNaN(val)) return;
             if (val > remaining) {
                 preview.innerHTML = '<span class="text-danger font-weight-bold">Exceeds remaining balance (' + currency + ' ' + remaining.toLocaleString() + ')</span>';
             } else {
@@ -178,6 +179,7 @@
         fillBtn?.addEventListener('click', function (e) {
             e.preventDefault();
             input.value = remaining;
+            $(input).trigger('input');
             updatePreview();
         });
     })();

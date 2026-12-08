@@ -224,6 +224,7 @@
                                         @php
                                             $bClass = match (strtolower($row['booking_status'])) {
                                                 'confirm' => 'confirm',
+                                                'released' => 'advance',
                                                 'cancel' => 'cancel',
                                                 default => 'pending',
                                             };
@@ -246,6 +247,16 @@
                                             <td><span class="status-pill {{ $bClass }}">{{ $row['booking_status'] }}</span></td>
                                             <td><span class="status-pill {{ $pClass }}">{{ $row['payment_status'] }}</span></td>
                                             <td class="text-right font-weight-bold text-nowrap">{{ $row['currency'] }} {{ number_format($row['amount']) }}</td>
+                                            <td class="text-right text-nowrap {{ $row['refund'] > 0 ? 'font-weight-bold text-danger' : 'text-muted' }}">
+                                                @if($row['refund'] > 0)
+                                                    {{ $row['currency'] }} {{ number_format($row['refund']) }}
+                                                    @if(!empty($row['refund_method']))
+                                                        <div class="small text-muted">{{ $row['refund_method'] }}</div>
+                                                    @endif
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
                                         </tr>
                                     @endforeach
                                 @elseif($type === 'payments')
@@ -324,7 +335,6 @@
                                             <td class="font-weight-bold">{{ $row['category'] }}</td>
                                             <td><span class="status-pill {{ $row['status'] === 'Active' ? 'confirm' : 'cancel' }}">{{ $row['status'] }}</span></td>
                                             <td class="text-right text-nowrap">{{ number_format($row['local_rate']) }}</td>
-                                            <td class="text-right text-nowrap">${{ number_format($row['foreign_rate']) }}</td>
                                             <td class="text-center font-weight-bold">{{ $row['bookings_count'] }}</td>
                                             <td class="text-center font-weight-bold">{{ $row['nights'] }}</td>
                                             <td class="text-center"><span class="status-pill {{ $row['utilization'] > 0 ? 'advance' : 'waiting' }}">{{ $row['utilization'] }}%</span></td>

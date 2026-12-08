@@ -113,10 +113,10 @@
                             <select id="newrate" name="newrate" class="form-control" required>
                                 @foreach($roomTypes as $rt)
                                     @php
-                                        $rtPrice = ($guest && $guest->isTanzanian()) ? $rt->pricepernight : $rt->pricepernightForeigner;
+                                        $rtPrice = $rt->pricepernight;
                                     @endphp
                                     <option value="{{ $rt->roomtypeID }}" {{ (int) $booking->room?->roomtypeID === (int) $rt->roomtypeID ? 'selected' : '' }}>
-                                        {{ $rt->name }} - {{ $currency }}. {{ number_format((float) $rtPrice) }} / night
+                                        {{ $rt->name }} - TZS. {{ number_format((float) $rtPrice) }} / night
                                     </option>
                                 @endforeach
                             </select>
@@ -139,9 +139,7 @@
                     </form>
                 @else
                     @php
-                        $committedRate = ($guest && $guest->isTanzanian())
-                            ? (float) $selectedRoomType?->pricepernight
-                            : (float) $selectedRoomType?->pricepernightForeigner;
+                        $committedRate = (float) $selectedRoomType?->pricepernight;
                         $recalculatedTotal = $committedRate * (int) $booking->bookingdays;
                     @endphp
                     <form method="POST" action="{{ route('bookings.confirm.store', $booking) }}" class="shl-form">

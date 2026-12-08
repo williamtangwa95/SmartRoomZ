@@ -84,6 +84,24 @@ class LodgeQueryService
     }
 
     /**
+     * Query confirmed future bookings with Paid or Advance payments (arriving tomorrow or later).
+     */
+    public function getComingInhouseBookings(): Collection
+    {
+        $tomorrowStart = Carbon::now('Africa/Nairobi')->addDay()->startOfDay()->format('Y-m-d H:i:s');
+
+        return Booking::query()
+            ->with(['guest', 'room.roomType', 'payment.advances'])
+            ->where('bookingstatus', 'confirm')
+            ->where('checkindate', '>=', $tomorrowStart)
+            ->whereHas('payment', function ($q) {
+                $q->whereIn('paymentstatus', ['Paid', 'paid', 'Advance']);
+            })
+            ->orderBy('checkindate')
+            ->get();
+    }
+
+    /**
      * Return IDs of rooms currently booked in the given window.
      *
      * @return array<int>
@@ -167,12 +185,14 @@ class LodgeQueryService
             ->count();
 
         $inHouseCount = $this->getOccupiedBookings()->count();
+        $comingInhouseCount = $this->getComingInhouseBookings()->count();
         $subscribersCount = Subscription::query()->count();
 
         return [
             'countBookingGuest' => $pendingBookingsCount,
             'countWaitingPayments' => $waitingPaymentsCount,
             'countInhouse' => $inHouseCount,
+            'countComingInhouse' => $comingInhouseCount,
             'countSubscribers' => $subscribersCount,
         ];
     }

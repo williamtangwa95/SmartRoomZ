@@ -198,9 +198,11 @@ class DashboardController extends Controller
 
         $selectedDateIn = $request->input('datein');
         $selectedDateOut = $request->input('dateout');
-        $isFiltered = (bool) ($selectedDateIn && $selectedDateOut);
+        $selectedRoomTypeId = $request->filled('roomtype_id') ? (int) $request->input('roomtype_id') : null;
+        $hasDateFilter = (bool) ($selectedDateIn && $selectedDateOut);
+        $isFiltered = $hasDateFilter || $selectedRoomTypeId !== null;
 
-        if ($isFiltered) {
+        if ($hasDateFilter) {
             $checkindate = $selectedDateIn.' '.$intime;
             $checkoutdate = $selectedDateOut.' '.$outtime;
             $nowdatetime = $selectedDateIn.' '.$outtime;
@@ -212,9 +214,23 @@ class DashboardController extends Controller
             $periodLabel = 'Today, '.Carbon::now('Africa/Nairobi')->format('d M Y');
         }
 
-        $availableRooms = $this->lodgeQuery->getAvailableRooms($checkindate, $checkoutdate, $nowdatetime);
+        $roomTypes = RoomType::query()->orderBy('name')->get();
+
+        $availableRooms = $this->lodgeQuery->getAvailableRooms(
+            $checkindate,
+            $checkoutdate,
+            $nowdatetime,
+            $selectedRoomTypeId
+        );
         $bookedRooms = $this->lodgeQuery->getBookedRooms($checkindate, $checkoutdate, $nowdatetime);
         $bookedGuests = $this->lodgeQuery->getOccupiedBookings($checkindate, $checkoutdate, $nowdatetime);
+
+        if ($selectedRoomTypeId !== null) {
+            $bookedRooms = $bookedRooms->where('roomtypeID', $selectedRoomTypeId)->values();
+            $bookedGuests = $bookedGuests->filter(
+                fn (Booking $b) => (int) ($b->room?->roomtypeID ?? 0) === $selectedRoomTypeId
+            )->values();
+        }
 
         $totalRooms = $availableRooms->count() + $bookedRooms->count();
         $occupancyRate = $totalRooms > 0 ? (int) round(($bookedRooms->count() / $totalRooms) * 100) : 0;
@@ -225,6 +241,8 @@ class DashboardController extends Controller
             'minDateOut',
             'selectedDateIn',
             'selectedDateOut',
+            'selectedRoomTypeId',
+            'roomTypes',
             'isFiltered',
             'periodLabel',
             'totalRooms',

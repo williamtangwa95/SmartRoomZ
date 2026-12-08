@@ -53,13 +53,9 @@
                             <label for="description">Description <span class="text-danger">*</span></label>
                             <textarea id="description" class="form-control" name="description" rows="3" required placeholder="Category features and amenities...">{{ old('description') }}</textarea>
                         </div>
-                        <div class="col-12 col-md-6 form-group">
-                            <label for="pricepernight">Local Price per Night (TZS) <span class="text-danger">*</span></label>
+                        <div class="col-12 form-group">
+                            <label for="pricepernight">Price per Night (TZS) <span class="text-danger">*</span></label>
                             <input id="pricepernight" type="number" step="0.01" min="0" name="pricepernight" value="{{ old('pricepernight') }}" class="form-control" required placeholder="e.g. 30000">
-                        </div>
-                        <div class="col-12 col-md-6 form-group">
-                            <label for="pricepernightForeigner">Foreigner Price per Night (USD) <span class="text-danger">*</span></label>
-                            <input id="pricepernightForeigner" type="number" step="0.01" min="0" name="pricepernightForeigner" value="{{ old('pricepernightForeigner') }}" class="form-control" required placeholder="e.g. 15">
                         </div>
                     </div>
 

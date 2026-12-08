@@ -151,13 +151,13 @@
                     <div class="detail-item">
                         <div class="detail-label"><i class="la la-phone"></i> Phone</div>
                         <div class="detail-value">
-                            <a href="tel:{{ $guest?->phone }}">{{ $guest?->phone ?: 'â€”' }}</a>
+                            <a href="tel:{{ $guest?->phone }}">{{ $guest?->phone ?: '-' }}</a>
                         </div>
                     </div>
                     <div class="detail-item">
                         <div class="detail-label"><i class="la la-envelope"></i> Email</div>
                         <div class="detail-value">
-                            <a href="mailto:{{ $guest?->email }}">{{ $guest?->email ?: 'â€”' }}</a>
+                            <a href="mailto:{{ $guest?->email }}">{{ $guest?->email ?: '-' }}</a>
                         </div>
                     </div>
                     <div class="detail-item">
@@ -170,7 +170,7 @@
                     </div>
                     <div class="detail-item full-span">
                         <div class="detail-label"><i class="la la-map-marker"></i> Physical Address</div>
-                        <div class="detail-value">{{ $guest?->address ?: 'â€”' }}</div>
+                        <div class="detail-value">{{ $guest?->address ?: '-' }}</div>
                     </div>
                 </div>
             </div>

@@ -46,7 +46,7 @@ class Guest extends Model
 
     public function getCurrencyAttribute(): string
     {
-        return $this->isTanzanian() ? 'TZS.' : 'USD.';
+        return 'TZS.';
     }
 
     public function getFullNameAttribute(): string

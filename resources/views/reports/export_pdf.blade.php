@@ -66,6 +66,7 @@
                         <td>{{ $row['booking_status'] }}</td>
                         <td>{{ $row['payment_status'] }}</td>
                         <td class="text-right">{{ $row['currency'] }} {{ number_format($row['amount']) }}</td>
+                        <td class="text-right">{{ $row['refund'] > 0 ? $row['currency'].' '.number_format($row['refund']) : '—' }}</td>
                     </tr>
                 @elseif($report['type'] === 'payments')
                     <tr>
@@ -111,7 +112,6 @@
                         <td>{{ $row['category'] }}</td>
                         <td>{{ $row['status'] }}</td>
                         <td class="text-right">{{ number_format($row['local_rate']) }}</td>
-                        <td class="text-right">${{ number_format($row['foreign_rate']) }}</td>
                         <td class="text-center">{{ $row['bookings_count'] }}</td>
                         <td class="text-center">{{ $row['nights'] }}</td>
                         <td class="text-center">{{ $row['utilization'] }}%</td>
@@ -132,6 +132,7 @@
                         <th class="text-center">{{ $report['totals']['days'] }}</th>
                         <th colspan="2"></th>
                         <th class="text-right">{{ number_format($report['totals']['amount']) }}</th>
+                        <th class="text-right">{{ number_format($report['totals']['refund']) }}</th>
                     </tr>
                 @elseif($report['type'] === 'payments')
                     <tr>
@@ -152,7 +153,7 @@
                     </tr>
                 @else
                     <tr>
-                        <th colspan="6" class="text-right">TOTAL</th>
+                        <th colspan="5" class="text-right">TOTAL</th>
                         <th class="text-center">{{ $report['totals']['bookings'] }}</th>
                         <th class="text-center">{{ $report['totals']['nights'] }}</th>
                         <th></th>

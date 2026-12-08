@@ -228,8 +228,8 @@
 
                     <div class="form-group">
                         <label for="handoverAmountInput">Handover Amount (TZS) <span class="text-danger">*</span></label>
-                        <input id="handoverAmountInput" type="number" step="0.01" min="0" name="amount" class="form-control"
-                               value="{{ old('amount', $totalCashReceived) }}" required>
+                        <input id="handoverAmountInput" type="text" inputmode="decimal" name="amount" class="form-control shl-money-input"
+                               value="{{ old('amount', $totalCashReceived) }}" autocomplete="off" required>
                     </div>
 
                     <div class="form-group mb-0">

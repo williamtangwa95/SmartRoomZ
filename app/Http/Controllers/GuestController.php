@@ -126,9 +126,7 @@ class GuestController extends Controller
             $roomId = $defaultRoom->roomID;
         }
 
-        $unitRate = $validated['nation'] === 'Tanzanian'
-            ? (float) $roomType->pricepernight
-            : (float) $roomType->pricepernightForeigner;
+        $unitRate = (float) $roomType->pricepernight;
 
         $totalAmount = $unitRate * $days;
 

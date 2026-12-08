@@ -24,6 +24,18 @@ class Booking extends Model
         'roomID',
         'guestID',
         'hotelID',
+        'release_reason',
+        'released_by',
+        'released_at',
+        'refund_amount',
+        'refund_method',
+        'reschedule_reason',
+        'rescheduled_by',
+        'rescheduled_at',
+        'swapped_from_room_id',
+        'swap_reason',
+        'swapped_by',
+        'swapped_at',
     ];
 
     public function guest(): BelongsTo
@@ -39,6 +51,26 @@ class Booking extends Model
     public function payment(): HasOne
     {
         return $this->hasOne(Payment::class, 'bookingID', 'bookingID');
+    }
+
+    public function releasedByStaff(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'released_by', 'staffID');
+    }
+
+    public function rescheduledByStaff(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'rescheduled_by', 'staffID');
+    }
+
+    public function swappedByStaff(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'swapped_by', 'staffID');
+    }
+
+    public function swappedFromRoom(): BelongsTo
+    {
+        return $this->belongsTo(Room::class, 'swapped_from_room_id', 'roomID');
     }
 
     public function getDateInAttribute(): string
@@ -58,8 +90,6 @@ class Booking extends Model
             return 0;
         }
 
-        return $this->guest && $this->guest->isTanzanian()
-            ? (float) $roomType->pricepernight
-            : (float) $roomType->pricepernightForeigner;
+        return (float) $roomType->pricepernight;
     }
 }

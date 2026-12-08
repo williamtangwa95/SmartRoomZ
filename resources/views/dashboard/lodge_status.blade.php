@@ -34,18 +34,29 @@
     <div class="card-body py-3">
         <form id="lodgeStatusFilterForm" method="GET" action="{{ route('lodge.status') }}" name="validity">
             <div class="row align-items-end">
-                <div class="col-12 col-sm-6 col-lg-4 form-group mb-lg-0">
+                <div class="col-12 col-sm-6 col-lg-3 form-group mb-lg-0">
                     <label for="datein" class="font-weight-bold text-muted small text-uppercase">Check-In Date</label>
                     <input name="datein" type="date" id="datein" class="form-control form-control-sm"
                            value="{{ $selectedDateIn ?? $minDateIn }}" required>
                 </div>
-                <div class="col-12 col-sm-6 col-lg-4 form-group mb-lg-0">
+                <div class="col-12 col-sm-6 col-lg-3 form-group mb-lg-0">
                     <label for="dateout" class="font-weight-bold text-muted small text-uppercase">Check-Out Date</label>
                     <input name="dateout" type="date" id="dateout" class="form-control form-control-sm"
                            min="{{ $selectedDateIn ? \Carbon\Carbon::parse($selectedDateIn)->addDay()->toDateString() : $minDateOut }}"
                            value="{{ $selectedDateOut ?? $minDateOut }}" required>
                 </div>
-                <div class="col-12 col-lg-4 form-group mb-0">
+                <div class="col-12 col-sm-6 col-lg-3 form-group mb-lg-0">
+                    <label for="roomtypeFilter" class="font-weight-bold text-muted small text-uppercase">Room Category</label>
+                    <select name="roomtype_id" id="roomtypeFilter" class="form-control form-control-sm">
+                        <option value="">All Categories</option>
+                        @foreach($roomTypes as $rt)
+                            <option value="{{ $rt->roomtypeID }}" {{ (string) $selectedRoomTypeId === (string) $rt->roomtypeID ? 'selected' : '' }}>
+                                {{ $rt->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3 form-group mb-0">
                     <div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
                         <button class="btn btn-sm btn-shl-primary flex-fill" type="submit" id="checkStatusBtn">
                             <i class="la la-search"></i> Check Status
@@ -75,6 +86,7 @@
     const form = document.getElementById('lodgeStatusFilterForm');
     const dateInInput = document.getElementById('datein');
     const dateOutInput = document.getElementById('dateout');
+    const roomTypeSelect = document.getElementById('roomtypeFilter');
     const resultsContainer = document.getElementById('lodgeStatusResults');
     const periodLabelText = document.getElementById('periodLabelText');
     const resetTodayBtn = document.getElementById('resetTodayBtn');
@@ -115,7 +127,7 @@
         }
     }
 
-    function fetchStatus(dateIn, dateOut, isReset) {
+    function fetchStatus(dateIn, dateOut, roomTypeId, isReset) {
         if (!isReset && (!dateIn || !dateOut)) return;
 
         if (!isReset && dateOut < dateIn) {
@@ -137,7 +149,11 @@
         resultsContainer.style.opacity = '0.5';
         loadingBadge.classList.remove('d-none');
 
-        const queryParams = isReset ? {} : { datein: dateIn, dateout: dateOut };
+        const queryParams = isReset ? {} : {
+            datein: dateIn,
+            dateout: dateOut,
+            roomtype_id: roomTypeId || ''
+        };
 
         currentRequest = $.ajax({
             url: statusUrl,
@@ -151,7 +167,10 @@
                 }
                 if (res.isFiltered) {
                     resetTodayBtn.classList.remove('d-none');
-                    const url = statusUrl + '?datein=' + encodeURIComponent(dateIn) + '&dateout=' + encodeURIComponent(dateOut);
+                    let url = statusUrl + '?datein=' + encodeURIComponent(dateIn) + '&dateout=' + encodeURIComponent(dateOut);
+                    if (roomTypeId) {
+                        url += '&roomtype_id=' + encodeURIComponent(roomTypeId);
+                    }
                     window.history.replaceState(null, '', url);
                 } else {
                     resetTodayBtn.classList.add('d-none');
@@ -187,24 +206,29 @@
         if (!dateOutInput.value || dateOutInput.value <= this.value) {
             dateOutInput.value = minOut;
         }
-        fetchStatus(dateInInput.value, dateOutInput.value, false);
+        fetchStatus(dateInInput.value, dateOutInput.value, roomTypeSelect?.value || '', false);
     });
 
     dateOutInput?.addEventListener('change', function () {
         if (!this.value || !dateInInput.value) return;
-        fetchStatus(dateInInput.value, this.value, false);
+        fetchStatus(dateInInput.value, this.value, roomTypeSelect?.value || '', false);
+    });
+
+    roomTypeSelect?.addEventListener('change', function () {
+        fetchStatus(dateInInput.value, dateOutInput.value, this.value, false);
     });
 
     form?.addEventListener('submit', function (e) {
         e.preventDefault();
-        fetchStatus(dateInInput.value, dateOutInput.value, false);
+        fetchStatus(dateInInput.value, dateOutInput.value, roomTypeSelect?.value || '', false);
     });
 
     resetTodayBtn?.addEventListener('click', function () {
         dateInInput.value = defaultDateIn;
         dateOutInput.min = defaultDateOut;
         dateOutInput.value = defaultDateOut;
-        fetchStatus(null, null, true);
+        if (roomTypeSelect) roomTypeSelect.value = '';
+        fetchStatus(null, null, '', true);
     });
 
     bindGuestSearch();

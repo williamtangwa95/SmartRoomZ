@@ -146,11 +146,12 @@ class ReportDataService
             ->get();
 
         $totalBookings = $bookings->count();
-        $confirmedCount = $bookings->where('bookingstatus', 'confirm')->count();
+        $confirmedCount = $bookings->whereIn('bookingstatus', ['confirm', 'released'])->count();
         $pendingCount = $bookings->where('bookingstatus', 'pending')->count();
         $cancelledCount = $bookings->where('bookingstatus', 'cancel')->count();
         $totalNights = (int) $bookings->sum('bookingdays');
         $totalValue = (float) $bookings->where('bookingstatus', '!=', 'cancel')->sum('totalprice');
+        $totalRefunds = (float) $bookings->sum(fn (Booking $b) => (float) ($b->refund_amount ?? 0));
 
         $rows = $bookings->values()->map(function (Booking $b, int $idx) {
             $guest = $b->guest;
@@ -171,6 +172,8 @@ class ReportDataService
                 'payment_status' => $b->payment?->paymentstatus ?? ($b->bookingstatus === 'cancel' ? 'Cancelled' : 'Unpaid'),
                 'currency' => $currency,
                 'amount' => (float) $b->totalprice,
+                'refund' => (float) ($b->refund_amount ?? 0),
+                'refund_method' => $b->refund_method,
             ];
         })->all();
 
@@ -182,13 +185,14 @@ class ReportDataService
                 ['label' => 'Total Bookings', 'value' => (string) $totalBookings, 'sub' => "{$totalNights} total nights", 'pill' => 'Bookings', 'theme' => 'kpi-blue', 'icon' => 'la-calendar-check-o'],
                 ['label' => 'Confirmed', 'value' => (string) $confirmedCount, 'sub' => 'Approved reservations', 'pill' => 'Confirm', 'theme' => 'kpi-emerald', 'icon' => 'la-check-circle'],
                 ['label' => 'Pending / Cancelled', 'value' => "{$pendingCount} / {$cancelledCount}", 'sub' => 'Pending vs cancelled', 'pill' => 'Queue', 'theme' => 'kpi-amber', 'icon' => 'la-clock-o'],
-                ['label' => 'Booking Value', 'value' => 'Tsh. '.number_format($totalValue), 'sub' => 'Excluding cancelled', 'pill' => 'Value', 'theme' => 'kpi-crimson', 'icon' => 'la-money', 'money' => true],
+                ['label' => 'Booking Value', 'value' => 'Tsh. '.number_format($totalValue), 'sub' => 'Refunds: Tsh. '.number_format($totalRefunds), 'pill' => 'Value', 'theme' => 'kpi-crimson', 'icon' => 'la-money', 'money' => true],
             ],
-            'columns' => ['SN', 'Booking #', 'Guest', 'Phone', 'Room & Category', 'Check-In', 'Check-Out', 'Days', 'Booking Status', 'Payment Status', 'Total Amount'],
+            'columns' => ['SN', 'Booking #', 'Guest', 'Phone', 'Room & Category', 'Check-In', 'Check-Out', 'Days', 'Booking Status', 'Payment Status', 'Total Amount', 'Refund'],
             'rows' => $rows,
             'totals' => [
                 'days' => $totalNights,
                 'amount' => (float) $bookings->sum('totalprice'),
+                'refund' => $totalRefunds,
             ],
         ];
     }
@@ -280,7 +284,7 @@ class ReportDataService
 
         $periodBookings = Booking::query()
             ->with('payment.advances')
-            ->where('bookingstatus', 'confirm')
+            ->whereIn('bookingstatus', ['confirm', 'released'])
             ->where('checkindate', '<=', $endStr)
             ->where('checkoutdate', '>=', $startStr)
             ->get()
@@ -314,7 +318,6 @@ class ReportDataService
                 'category' => $room->roomType?->name ?? '—',
                 'status' => $room->status,
                 'local_rate' => (float) ($room->roomType?->pricepernight ?? 0),
-                'foreign_rate' => (float) ($room->roomType?->pricepernightForeigner ?? 0),
                 'bookings_count' => $bookingsCount,
                 'nights' => $nights,
                 'utilization' => $utilization,
@@ -334,7 +337,7 @@ class ReportDataService
                 ['label' => 'Nights Occupied', 'value' => (string) $totalOccupiedNights, 'sub' => "Window: {$periodDays} day(s)", 'pill' => 'Nights', 'theme' => 'kpi-emerald', 'icon' => 'la-moon-o'],
                 ['label' => 'Room Revenue', 'value' => 'Tsh. '.number_format($totalRoomRevenue), 'sub' => 'Confirmed stays revenue', 'pill' => 'Revenue', 'theme' => 'kpi-crimson', 'icon' => 'la-money', 'money' => true],
             ],
-            'columns' => ['SN', 'Room', 'Category', 'Status', 'Local Rate (TZS)', 'Foreigner (USD)', 'Bookings', 'Nights Occupied', 'Occupancy %', 'Revenue'],
+            'columns' => ['SN', 'Room', 'Category', 'Status', 'Rate (TZS)', 'Bookings', 'Nights Occupied', 'Occupancy %', 'Revenue'],
             'rows' => $rows,
             'totals' => [
                 'bookings' => $totalBookingsCount,

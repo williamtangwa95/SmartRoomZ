@@ -83,8 +83,7 @@
                                 <th>SN</th>
                                 <th>Room</th>
                                 <th>Category</th>
-                                <th class="text-right">Local (TZS)</th>
-                                <th class="text-right">Foreigner (USD)</th>
+                                <th class="text-right">Rate (TZS)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -98,13 +97,10 @@
                                     <td class="text-right font-weight-bold text-nowrap">
                                         {{ number_format((float) $room->roomType?->pricepernight) }}
                                     </td>
-                                    <td class="text-right text-muted text-nowrap">
-                                        ${{ number_format((float) $room->roomType?->pricepernightForeigner) }}
-                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">
+                                    <td colspan="4" class="text-center text-muted py-4">
                                         <i class="la la-info-circle"></i> No available rooms for this date range.
                                     </td>
                                 </tr>
@@ -132,8 +128,7 @@
                                 <th>SN</th>
                                 <th>Room</th>
                                 <th>Category</th>
-                                <th class="text-right">Local (TZS)</th>
-                                <th class="text-right">Foreigner (USD)</th>
+                                <th class="text-right">Rate (TZS)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -147,13 +142,10 @@
                                     <td class="text-right font-weight-bold text-nowrap">
                                         {{ number_format((float) $room->roomType?->pricepernight) }}
                                     </td>
-                                    <td class="text-right text-muted text-nowrap">
-                                        ${{ number_format((float) $room->roomType?->pricepernightForeigner) }}
-                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">
+                                    <td colspan="4" class="text-center text-muted py-4">
                                         <i class="la la-check-circle text-success"></i> No rooms booked in this date range.
                                     </td>
                                 </tr>
