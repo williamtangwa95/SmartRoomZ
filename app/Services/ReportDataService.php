@@ -41,6 +41,14 @@ class ReportDataService
         $yearInput = (string) $request->input('year_value', $now->format('Y'));
         $customStart = (string) $request->input('start_date', $now->copy()->startOfMonth()->toDateString());
         $customEnd = (string) $request->input('end_date', $now->toDateString());
+        $bookingStatus = strtolower(trim((string) $request->input('booking_status', 'all')));
+        if (! in_array($bookingStatus, ['all', 'confirm', 'pending', 'released', 'cancel'], true)) {
+            $bookingStatus = 'all';
+        }
+        $paymentStatus = strtolower(trim((string) $request->input('payment_status', 'all')));
+        if (! in_array($paymentStatus, ['all', 'paid', 'advance', 'waiting', 'unpaid', 'cancelled'], true)) {
+            $paymentStatus = 'all';
+        }
 
         switch ($period) {
             case 'day':
@@ -103,6 +111,8 @@ class ReportDataService
                 'year_value' => $yearInput,
                 'start_date' => $start->toDateString(),
                 'end_date' => $end->toDateString(),
+                'booking_status' => $bookingStatus,
+                'payment_status' => $paymentStatus,
             ],
         ];
     }
@@ -134,7 +144,7 @@ class ReportDataService
     private function buildBookingReport(string $startStr, string $endStr, array $periodMeta): array
     {
         $bookings = Booking::query()
-            ->with(['guest', 'room.roomType', 'payment'])
+            ->with(['guest', 'room.roomType', 'payment.advances'])
             ->where(function ($q) use ($startStr, $endStr) {
                 $q->whereBetween('checkindate', [$startStr, $endStr])
                     ->orWhere(function ($q2) use ($startStr, $endStr) {
@@ -145,6 +155,23 @@ class ReportDataService
             ->orderByDesc('checkindate')
             ->get();
 
+        $bookingStatusFilter = (string) ($periodMeta['inputs']['booking_status'] ?? 'all');
+        $paymentStatusFilter = (string) ($periodMeta['inputs']['payment_status'] ?? 'all');
+
+        if ($bookingStatusFilter !== 'all') {
+            $bookings = $bookings->filter(
+                fn (Booking $b) => strtolower((string) $b->bookingstatus) === $bookingStatusFilter
+            )->values();
+        }
+
+        if ($paymentStatusFilter !== 'all') {
+            $bookings = $bookings->filter(function (Booking $b) use ($paymentStatusFilter) {
+                $resolved = strtolower((string) ($b->payment?->paymentstatus ?? ($b->bookingstatus === 'cancel' ? 'Cancelled' : 'Unpaid')));
+
+                return $resolved === $paymentStatusFilter;
+            })->values();
+        }
+
         $totalBookings = $bookings->count();
         $confirmedCount = $bookings->whereIn('bookingstatus', ['confirm', 'released'])->count();
         $pendingCount = $bookings->where('bookingstatus', 'pending')->count();
@@ -152,6 +179,11 @@ class ReportDataService
         $totalNights = (int) $bookings->sum('bookingdays');
         $totalValue = (float) $bookings->where('bookingstatus', '!=', 'cancel')->sum('totalprice');
         $totalRefunds = (float) $bookings->sum(fn (Booking $b) => (float) ($b->refund_amount ?? 0));
+        $totalPaidCash = (float) $bookings->sum(
+            fn (Booking $b) => (float) ($b->payment?->advances->sum(fn ($a) => (float) $a->adv_Amount) ?? 0)
+        );
+        $totalCancelled = (float) $bookings->where('bookingstatus', 'cancel')->sum('totalprice');
+        $netCashPaid = max(0, $totalPaidCash - $totalRefunds);
 
         $rows = $bookings->values()->map(function (Booking $b, int $idx) {
             $guest = $b->guest;
@@ -193,6 +225,9 @@ class ReportDataService
                 'days' => $totalNights,
                 'amount' => (float) $bookings->sum('totalprice'),
                 'refund' => $totalRefunds,
+                'paid' => $totalPaidCash,
+                'cancelled' => $totalCancelled,
+                'net_cash_paid' => $netCashPaid,
             ],
         ];
     }
@@ -239,6 +274,8 @@ class ReportDataService
                 'guest' => $guest?->full_name ?? '—',
                 'phone' => $guest?->phone ?? '—',
                 'room' => $booking?->room ? '#'.$booking->room->roomnumber : '—',
+                'stay_period' => ($booking?->date_in && $booking?->date_out) ? ($booking->date_in.' → '.$booking->date_out) : '—',
+                'days' => (int) ($booking?->bookingdays ?? 0),
                 'date' => $p->paymentDate ? substr((string) $p->paymentDate, 0, 16) : '—',
                 'method' => $p->paymentMethod ?: 'N/A',
                 'status' => $p->paymentstatus,
@@ -260,7 +297,7 @@ class ReportDataService
                 ['label' => 'Full Paid', 'value' => (string) $paidCount, 'sub' => 'Settled payments', 'pill' => 'Paid', 'theme' => 'kpi-blue', 'icon' => 'la-check-circle'],
                 ['label' => 'Total Billed', 'value' => 'Tsh. '.number_format($sumTotalBill), 'sub' => 'Gross invoiced value', 'pill' => 'Billed', 'theme' => 'kpi-indigo', 'icon' => 'la-credit-card', 'money' => true],
             ],
-            'columns' => ['SN', 'Pay #', 'Guest', 'Room', 'Payment Date', 'Method', 'Status', 'Processed By', 'Total Bill', 'Amount Paid', 'Balance'],
+            'columns' => ['SN', 'Pay #', 'Guest', 'Room', 'Reservation Details', 'Payment Date', 'Method', 'Status', 'Processed By', 'Total Bill', 'Amount Paid', 'Balance'],
             'rows' => $rows,
             'totals' => [
                 'bill' => $sumTotalBill,

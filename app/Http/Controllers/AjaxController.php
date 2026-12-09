@@ -104,8 +104,10 @@ class AjaxController extends Controller
         ]);
 
         $hotel = $this->currentHotel();
-        $inTime = $hotel?->checkintime ?? '11:00:00';
-        $outTime = $hotel?->checkouttime ?? '10:00:00';
+        $rawIn = $hotel?->checkintime ?? '11:00:00';
+        $rawOut = $hotel?->checkouttime ?? '10:00:00';
+        $inTime = strlen($rawIn) === 5 ? $rawIn.':00' : $rawIn;
+        $outTime = strlen($rawOut) === 5 ? $rawOut.':00' : $rawOut;
 
         $roomType = RoomType::query()->findOrFail((int) $validated['roomtype_id']);
         $checkIn = $validated['datein'].' '.$inTime;

@@ -26,7 +26,7 @@
                 <i class="la la-hotel"></i> Pending Bookings
             </a>
             <a href="{{ route('lodge.status') }}" class="btn btn-hero-ghost">
-                <i class="la la-bar-chart-o"></i> Rooms Status
+                <i class="la la-bar-chart-o"></i> Vacancies
             </a>
         </div>
     </div>

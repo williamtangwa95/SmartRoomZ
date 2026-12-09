@@ -36,9 +36,25 @@
     </div>
 </div>
 
-<!-- 4 Clean Summary KPI Cards (No top lines) -->
+<!-- 5 Clean Summary KPI Cards -->
 <div class="row">
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-12 col-sm-6 col-xl">
+        <div class="kpi-card kpi-indigo">
+            <div class="kpi-top">
+                <div>
+                    <div class="kpi-label">Cash Collected Today</div>
+                    <h3 class="kpi-value kpi-money">Tsh. {{ number_format($totalCashReceived) }}</h3>
+                </div>
+                <div class="kpi-icon"><i class="la la-wallet"></i></div>
+            </div>
+            <div class="kpi-foot">
+                <span>{{ \Carbon\Carbon::now('Africa/Nairobi')->format('d M Y') }}</span>
+                <span class="kpi-pill">To be submitted</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl">
         <div class="kpi-card kpi-crimson">
             <div class="kpi-top">
                 <div>
@@ -54,7 +70,7 @@
         </div>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-12 col-sm-6 col-xl">
         <div class="kpi-card kpi-emerald">
             <div class="kpi-top">
                 <div>
@@ -70,7 +86,7 @@
         </div>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-12 col-sm-6 col-xl">
         <div class="kpi-card kpi-amber">
             <div class="kpi-top">
                 <div>
@@ -86,7 +102,7 @@
         </div>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
+    <div class="col-12 col-sm-6 col-xl">
         <div class="kpi-card kpi-blue">
             <div class="kpi-top">
                 <div>

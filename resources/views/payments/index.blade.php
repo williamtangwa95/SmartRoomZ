@@ -190,7 +190,7 @@
                                             @endif
                                         </td>
                                         <td class="text-right text-nowrap">
-                                            <div class="action-btn-group justify-content-end">
+                                            <div class="action-btn-group flex-nowrap justify-content-end" style="white-space: nowrap;">
                                                 @if(! $isPaid)
                                                     <a href="{{ route('payments.advance.show', $payment) }}" class="btn btn-xs btn-info" title="Record Advance Payment">
                                                         <i class="la la-money"></i> Pay

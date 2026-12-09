@@ -30,11 +30,7 @@ class DashboardController extends Controller
         $staffId = Auth::id();
         $hotel = $this->lodgeQuery->getHotel();
 
-        $inhouseBookings = $this->lodgeQuery->getOccupiedBookings(
-            $window['checkindate'],
-            $window['checkoutdate'],
-            $window['nowdatetime']
-        );
+        $inhouseBookings = $this->lodgeQuery->getOccupiedBookings();
 
         $hotelId = Auth::user()?->hotelID;
         $countInhouse = $inhouseBookings->count();
@@ -52,11 +48,7 @@ class DashboardController extends Controller
 
         $countRoom = $allRooms->count();
 
-        $bookedRoomIds = $this->lodgeQuery->getBookedRoomIds(
-            $window['checkindate'],
-            $window['checkoutdate'],
-            $window['nowdatetime']
-        );
+        $bookedRoomIds = $inhouseBookings->pluck('roomID')->unique()->values()->all();
 
         $bookedCount = $allRooms->whereIn('roomID', $bookedRoomIds)->count();
         $unbookedCount = max(0, $countRoom - $bookedCount);
@@ -189,8 +181,8 @@ class DashboardController extends Controller
     public function lodgeStatus(Request $request): View|JsonResponse
     {
         $hotel = $this->lodgeQuery->getHotel();
-        $intime = $hotel?->checkintime ?? '11:00:00';
-        $outtime = $hotel?->checkouttime ?? '10:00:00';
+        $intime = strlen((string) ($hotel?->checkintime ?? '')) === 5 ? $hotel->checkintime.':00' : ($hotel?->checkintime ?? '11:00:00');
+        $outtime = strlen((string) ($hotel?->checkouttime ?? '')) === 5 ? $hotel->checkouttime.':00' : ($hotel?->checkouttime ?? '10:00:00');
 
         $window = $this->lodgeQuery->todayWindow();
         $minDateIn = $window['checkindate'];
@@ -208,9 +200,9 @@ class DashboardController extends Controller
             $nowdatetime = $selectedDateIn.' '.$outtime;
             $periodLabel = Carbon::parse($selectedDateIn)->format('d M Y').' — '.Carbon::parse($selectedDateOut)->format('d M Y');
         } else {
-            $checkindate = $window['checkindate'];
-            $checkoutdate = $window['checkoutdate'];
-            $nowdatetime = $window['nowdatetime'];
+            $checkindate = null;
+            $checkoutdate = null;
+            $nowdatetime = null;
             $periodLabel = 'Today, '.Carbon::now('Africa/Nairobi')->format('d M Y');
         }
 

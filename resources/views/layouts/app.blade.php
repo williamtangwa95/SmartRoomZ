@@ -39,20 +39,49 @@
                 <ul class="navbar-nav topbar-nav ml-md-auto align-items-center">
                     @if(! $authStaff->isSuperAdmin())
                     <li class="nav-item dropdown hidden-caret">
-                        <a class="nav-link shl-top-icon" href="{{ route('bookings.index') }}" role="button" title="Pending Bookings">
-                            <i class="la la-calendar-check-o"></i>
-                            @if(($sidebarCounts['countBookingGuest'] ?? 0) >= 1)
-                                <span class="notification">{{ $sidebarCounts['countBookingGuest'] }}</span>
-                            @endif
-                        </a>
-                    </li>
-                    <li class="nav-item dropdown hidden-caret">
-                        <a class="nav-link shl-top-icon" href="{{ route('dashboard') }}" role="button" title="Subscribers">
+                        @php
+                            $topNotifications = $sidebarCounts['notifications'] ?? [];
+                            $topNotifBadge = (int) ($sidebarCounts['notificationBadgeCount'] ?? 0);
+                        @endphp
+                        <a class="nav-link dropdown-toggle shl-top-icon" href="#" id="notifDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Notifications">
                             <i class="la la-bell"></i>
-                            @if(($sidebarCounts['countSubscribers'] ?? 0) >= 1)
-                                <span class="notification">{{ $sidebarCounts['countSubscribers'] }}</span>
+                            @if($topNotifBadge >= 1)
+                                <span class="notification">{{ $topNotifBadge }}</span>
                             @endif
                         </a>
+                        <ul class="dropdown-menu notif-box animated fadeIn" aria-labelledby="notifDropdown" style="min-width: 320px; max-width: 360px; padding: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16); border: 1px solid #e2e8f0;">
+                            <li>
+                                <div class="dropdown-title d-flex justify-content-between align-items-center px-3 py-2 border-bottom" style="background: #f8fafc; font-size: 0.85rem;">
+                                    <strong class="text-dark">Notifications</strong>
+                                    <span class="badge badge-pill badge-danger">{{ count($topNotifications) }}</span>
+                                </div>
+                            </li>
+                            <li>
+                                <div class="notif-center" style="max-height: 320px; overflow-y: auto;">
+                                    @forelse($topNotifications as $notif)
+                                        <a href="{{ $notif['url'] }}" class="d-flex align-items-start px-3 py-2 border-bottom text-decoration-none" style="gap: 0.7rem; transition: background 0.15s;">
+                                            <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px; border-radius: 8px; background: {{ $notif['bg'] }}; color: {{ $notif['color'] }}; margin-top: 2px;">
+                                                <i class="la {{ $notif['icon'] }}" style="font-size: 1.05rem;"></i>
+                                            </div>
+                                            <div style="min-width: 0; flex: 1;">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <span class="font-weight-bold text-dark" style="font-size: 0.84rem;">{{ $notif['title'] }}</span>
+                                                    <span class="badge badge-light border text-dark" style="font-size: 0.72rem;">{{ $notif['count'] }}</span>
+                                                </div>
+                                                <div class="text-muted mt-1" style="font-size: 0.76rem; line-height: 1.35; white-space: normal;">
+                                                    {{ $notif['description'] }}
+                                                </div>
+                                            </div>
+                                        </a>
+                                    @empty
+                                        <div class="px-3 py-4 text-center text-muted small">
+                                            <i class="la la-check-circle text-success" style="font-size: 1.5rem;"></i>
+                                            <div class="mt-1">All caught up — no pending notifications.</div>
+                                        </div>
+                                    @endforelse
+                                </div>
+                            </li>
+                        </ul>
                     </li>
                     @endif
                     <li class="nav-item dropdown">
@@ -121,7 +150,7 @@
                 <li class="nav-item {{ request()->routeIs('lodge.status') ? 'active' : '' }}">
                     <a href="{{ route('lodge.status') }}">
                         <i class="la la-bar-chart-o"></i>
-                        <p>Rooms Status</p>
+                        <p>Vacancies</p>
                     </a>
                 </li>
 

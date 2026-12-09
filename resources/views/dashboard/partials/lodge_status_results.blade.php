@@ -65,7 +65,21 @@
     </div>
 </div>
 
-<!-- Side-by-Side Rooms Available & Booked Rooms -->
+<!-- Side-by-Side Rooms Available & Booked Rooms (Grouped by Category) -->
+@php
+    $groupedAvailable = $availableRooms
+        ->groupBy('roomtypeID')
+        ->sortBy(fn ($rooms) => (float) ($rooms->first()?->roomType?->pricepernight ?? 0))
+        ->values();
+
+    $groupedBooked = $bookedRooms
+        ->groupBy('roomtypeID')
+        ->sortBy(fn ($rooms) => (float) ($rooms->first()?->roomType?->pricepernight ?? 0))
+        ->values();
+
+    $availCountsByType = $availableRooms->groupBy('roomtypeID')->map->count();
+    $bookedCountsByType = $bookedRooms->groupBy('roomtypeID')->map->count();
+@endphp
 <div class="row">
     <div class="col-12 col-lg-6 mb-4">
         <div class="card h-100 mb-0">
@@ -80,22 +94,36 @@
                     <table class="table table-hover dash-table mb-0">
                         <thead>
                             <tr>
-                                <th>SN</th>
-                                <th>Room</th>
+                                <th style="width: 52px;">SN</th>
                                 <th>Category</th>
-                                <th class="text-right">Rate (TZS)</th>
+                                <th class="text-right text-nowrap">Rates (TZS)</th>
+                                <th>Room List</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($availableRooms as $room)
+                            @forelse($groupedAvailable as $categoryRooms)
+                                @php
+                                    $rt = $categoryRooms->first()?->roomType;
+                                    $rtId = $categoryRooms->first()?->roomtypeID;
+                                    $availCnt = $categoryRooms->count();
+                                    $totalInCat = $availCnt + (int) ($bookedCountsByType[$rtId] ?? 0);
+                                    $sortedRooms = $categoryRooms->sortBy('roomnumber', SORT_NATURAL);
+                                @endphp
                                 <tr>
                                     <td class="text-muted">{{ $loop->iteration }}</td>
                                     <td>
-                                        <span class="status-pill confirm">#{{ $room->roomnumber }}</span>
+                                        <div class="font-weight-bold text-dark">{{ $rt?->name ?? 'Uncategorized' }}</div>
+                                        <small class="text-muted">{{ $availCnt }} / {{ $totalInCat }} {{ $totalInCat === 1 ? 'room' : 'rooms' }}</small>
                                     </td>
-                                    <td class="font-weight-bold">{{ $room->roomType?->name }}</td>
                                     <td class="text-right font-weight-bold text-nowrap">
-                                        {{ number_format((float) $room->roomType?->pricepernight) }}
+                                        {{ number_format((float) ($rt?->pricepernight ?? 0)) }}
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap align-items-center" style="gap: 0.35rem;">
+                                            @foreach($sortedRooms as $room)
+                                                <span class="status-pill confirm" style="font-size: 0.76rem; padding: 0.22rem 0.55rem;">#{{ $room->roomnumber }}</span>
+                                            @endforeach
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
@@ -125,22 +153,36 @@
                     <table class="table table-hover dash-table mb-0">
                         <thead>
                             <tr>
-                                <th>SN</th>
-                                <th>Room</th>
+                                <th style="width: 52px;">SN</th>
                                 <th>Category</th>
-                                <th class="text-right">Rate (TZS)</th>
+                                <th class="text-right text-nowrap">Rates (TZS)</th>
+                                <th>Room List</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($bookedRooms as $room)
+                            @forelse($groupedBooked as $categoryRooms)
+                                @php
+                                    $rt = $categoryRooms->first()?->roomType;
+                                    $rtId = $categoryRooms->first()?->roomtypeID;
+                                    $bookedCnt = $categoryRooms->count();
+                                    $totalInCat = $bookedCnt + (int) ($availCountsByType[$rtId] ?? 0);
+                                    $sortedRooms = $categoryRooms->sortBy('roomnumber', SORT_NATURAL);
+                                @endphp
                                 <tr>
                                     <td class="text-muted">{{ $loop->iteration }}</td>
                                     <td>
-                                        <span class="status-pill cancel">#{{ $room->roomnumber }}</span>
+                                        <div class="font-weight-bold text-dark">{{ $rt?->name ?? 'Uncategorized' }}</div>
+                                        <small class="text-muted">{{ $bookedCnt }} / {{ $totalInCat }} {{ $totalInCat === 1 ? 'room' : 'rooms' }}</small>
                                     </td>
-                                    <td class="font-weight-bold">{{ $room->roomType?->name }}</td>
                                     <td class="text-right font-weight-bold text-nowrap">
-                                        {{ number_format((float) $room->roomType?->pricepernight) }}
+                                        {{ number_format((float) ($rt?->pricepernight ?? 0)) }}
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap align-items-center" style="gap: 0.35rem;">
+                                            @foreach($sortedRooms as $room)
+                                                <span class="status-pill cancel" style="font-size: 0.76rem; padding: 0.22rem 0.55rem;">#{{ $room->roomnumber }}</span>
+                                            @endforeach
+                                        </div>
                                     </td>
                                 </tr>
                             @empty

@@ -530,45 +530,48 @@ html, body {
 
 /* Modern KPI Cards */
 .kpi-card {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     text-decoration: none !important;
     background: #ffffff;
     border: 1px solid var(--shl-border);
     border-radius: 12px;
-    padding: 1.15rem 1.2rem;
-    margin-bottom: 1.25rem;
-    height: calc(100% - 1.25rem);
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    padding: 0.85rem 1.05rem;
+    margin-bottom: 1rem;
+    height: calc(100% - 1rem);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     position: relative;
     overflow: hidden;
 }
 
 .kpi-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
-    border-color: #dce3ee;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    border-color: #cbd5e1;
 }
 
 .kpi-top {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.65rem;
 }
 
 .kpi-label {
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--shl-muted);
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.18rem;
 }
 
 .kpi-value {
-    font-size: 1.55rem;
+    font-size: 1.38rem;
     font-weight: 800;
+    letter-spacing: -0.02em;
     color: var(--shl-ink);
     line-height: 1.15;
     margin: 0;
@@ -577,38 +580,40 @@ html, body {
 }
 
 .kpi-value.kpi-money {
-    font-size: 1.25rem;
+    font-size: 1.18rem;
 }
 
 .kpi-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 11px;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    font-size: 1.35rem;
+    font-size: 1.15rem;
     background: var(--kpi-bg, rgba(59, 130, 246, 0.1));
     color: var(--kpi-accent, #3b82f6);
 }
 
 .kpi-foot {
-    margin-top: 0.75rem;
-    padding-top: 0.6rem;
-    border-top: 1px dashed #eef1f6;
+    margin-top: 0.55rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid #f1f5f9;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.78rem;
+    gap: 0.4rem;
+    font-size: 0.75rem;
     color: var(--shl-muted);
 }
 
 .kpi-pill {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 700;
-    padding: 0.15rem 0.5rem;
+    padding: 0.14rem 0.5rem;
     border-radius: 999px;
+    white-space: nowrap;
     background: var(--kpi-bg, rgba(59, 130, 246, 0.12));
     color: var(--kpi-accent, #3b82f6);
 }

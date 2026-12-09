@@ -13,6 +13,8 @@
         'year_value' => $periodMeta['inputs']['year_value'],
         'start_date' => $periodMeta['inputs']['start_date'],
         'end_date' => $periodMeta['inputs']['end_date'],
+        'booking_status' => $periodMeta['inputs']['booking_status'] ?? 'all',
+        'payment_status' => $periodMeta['inputs']['payment_status'] ?? 'all',
     ];
     $pdfUrl = route('reports.export', array_merge($exportParams, ['format' => 'pdf']));
     $excelUrl = route('reports.export', array_merge($exportParams, ['format' => 'excel']));
@@ -147,6 +149,36 @@
                     </button>
                 </div>
             </div>
+
+            @if($type === 'bookings')
+                @php
+                    $selBookingStatus = $periodMeta['inputs']['booking_status'] ?? 'all';
+                    $selPaymentStatus = $periodMeta['inputs']['payment_status'] ?? 'all';
+                @endphp
+                <div class="row align-items-end pt-3 mt-3 border-top">
+                    <div class="col-12 col-sm-6 col-lg-3 form-group mb-lg-0">
+                        <label for="bookingStatusFilter">3. Booking Status</label>
+                        <select id="bookingStatusFilter" name="booking_status" class="form-control">
+                            <option value="all" {{ $selBookingStatus === 'all' ? 'selected' : '' }}>All Booking Statuses</option>
+                            <option value="confirm" {{ $selBookingStatus === 'confirm' ? 'selected' : '' }}>Confirmed</option>
+                            <option value="pending" {{ $selBookingStatus === 'pending' ? 'selected' : '' }}>Pending</option>
+                            <option value="released" {{ $selBookingStatus === 'released' ? 'selected' : '' }}>Released</option>
+                            <option value="cancel" {{ $selBookingStatus === 'cancel' ? 'selected' : '' }}>Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-3 form-group mb-0">
+                        <label for="paymentStatusFilter">Payment Status</label>
+                        <select id="paymentStatusFilter" name="payment_status" class="form-control">
+                            <option value="all" {{ $selPaymentStatus === 'all' ? 'selected' : '' }}>All Payment Statuses</option>
+                            <option value="paid" {{ $selPaymentStatus === 'paid' ? 'selected' : '' }}>Paid</option>
+                            <option value="advance" {{ $selPaymentStatus === 'advance' ? 'selected' : '' }}>Advance</option>
+                            <option value="waiting" {{ $selPaymentStatus === 'waiting' ? 'selected' : '' }}>Waiting</option>
+                            <option value="unpaid" {{ $selPaymentStatus === 'unpaid' ? 'selected' : '' }}>Unpaid</option>
+                            <option value="cancelled" {{ $selPaymentStatus === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                        </select>
+                    </div>
+                </div>
+            @endif
         </form>
     </div>
 </div>
@@ -277,6 +309,10 @@
                                                 <small class="text-muted">{{ $row['phone'] }}</small>
                                             </td>
                                             <td class="text-nowrap"><span class="status-pill confirm">{{ $row['room'] }}</span></td>
+                                            <td class="text-nowrap">
+                                                <div class="font-weight-semibold text-dark">{{ $row['stay_period'] }}</div>
+                                                <small class="text-muted">{{ $row['days'] }} {{ $row['days'] === 1 ? 'Night' : 'Nights' }}</small>
+                                            </td>
                                             <td class="text-nowrap text-muted">{{ $row['date'] }}</td>
                                             <td><span class="badge badge-light border">{{ $row['method'] }}</span></td>
                                             <td><span class="status-pill {{ $pClass }}">{{ $row['status'] }}</span></td>
@@ -345,6 +381,36 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @if($type === 'bookings')
+                        <div class="d-flex justify-content-end mt-3">
+                            <table class="table table-sm table-bordered mb-0" style="max-width: 380px;">
+                                <thead>
+                                    <tr>
+                                        <th colspan="2" class="text-center text-white" style="background: #1e293b;">BOOKING CASH SUMMARY</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="text-right text-muted">Sum of Paid</td>
+                                        <td class="text-right font-weight-bold">Tsh. {{ number_format((float) ($report['totals']['paid'] ?? 0)) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-right text-muted">Sum of Refund</td>
+                                        <td class="text-right font-weight-bold">Tsh. {{ number_format((float) ($report['totals']['refund'] ?? 0)) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-right text-muted">Sum of Cancelled</td>
+                                        <td class="text-right font-weight-bold">Tsh. {{ number_format((float) ($report['totals']['cancelled'] ?? 0)) }}</td>
+                                    </tr>
+                                    <tr style="background: #d1fae5; color: #065f46;">
+                                        <td class="text-right font-weight-bold">Net Cash Amount Paid (Paid - Refund)</td>
+                                        <td class="text-right font-weight-bold">Tsh. {{ number_format((float) ($report['totals']['net_cash_paid'] ?? 0)) }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 @endif
             </div>
         </div>

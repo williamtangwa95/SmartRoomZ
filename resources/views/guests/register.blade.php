@@ -30,7 +30,7 @@
                 <i class="la la-hotel"></i> Pending Bookings
             </a>
             <a href="{{ route('lodge.status') }}" class="btn btn-hero-ghost">
-                <i class="la la-bar-chart-o"></i> Rooms Status
+                <i class="la la-bar-chart-o"></i> Vacancies
             </a>
         </div>
     </div>
@@ -39,7 +39,7 @@
 <!-- Returning Guest Quick Search Card -->
 <div class="card mb-4">
     <div class="card-body py-3">
-        <form method="GET" action="{{ route('guests.create') }}">
+        <form id="returningGuestLookupForm" method="GET" action="{{ route('guests.create') }}">
             <div class="row align-items-center">
                 <div class="col-12 col-lg-5 mb-2 mb-lg-0">
                     <div class="d-flex align-items-center" style="gap: 0.65rem;">
@@ -48,35 +48,42 @@
                         </div>
                         <div>
                             <div class="font-weight-bold text-dark" style="font-size: 0.92rem;">Returning Guest Lookup</div>
-                            <div class="small text-muted">Search by phone number or email to auto-fill profile</div>
+                            <div class="small text-muted">Live search by name, phone number, or email to auto-fill profile</div>
                         </div>
                     </div>
                 </div>
                 <div class="col-12 col-lg-7">
-                    <div class="d-flex flex-nowrap align-items-center" style="gap: 0.5rem;">
-                        <input type="text" name="search" class="form-control form-control-sm" style="flex: 1 1 0%; min-width: 0; width: auto; border-radius: 8px;"
-                               value="{{ $search }}" placeholder="Enter phone number or email address..." required>
-                        <button class="btn btn-sm btn-shl-primary" type="submit" style="flex-shrink: 0; white-space: nowrap;">
-                            <i class="la la-search"></i> Find Guest
-                        </button>
-                        @if($search !== '')
-                            <a href="{{ route('guests.create') }}" class="btn btn-sm btn-shl-secondary" style="flex-shrink: 0; white-space: nowrap;">
+                    <div class="position-relative" id="guestLookupWrap">
+                        <div class="d-flex flex-nowrap align-items-center" style="gap: 0.5rem;">
+                            <input id="returningGuestSearchInput" type="text" name="search" class="form-control form-control-sm"
+                                   style="flex: 1 1 0%; min-width: 0; width: auto; border-radius: 8px;"
+                                   value="{{ $search }}" placeholder="Search by name, phone number, or email..." autocomplete="off" required>
+                            <button class="btn btn-sm btn-shl-primary" type="submit" id="findGuestBtn" style="flex-shrink: 0; white-space: nowrap;">
+                                <i class="la la-search"></i> Find Guest
+                            </button>
+                            <a href="{{ route('guests.create') }}" id="resetLookupBtn"
+                               class="btn btn-sm btn-shl-secondary {{ $search === '' ? 'd-none' : '' }}"
+                               style="flex-shrink: 0; white-space: nowrap;">
                                 <i class="la la-times"></i> Reset
                             </a>
-                        @endif
+                        </div>
+                        <div id="guestLookupDropdown" class="d-none"
+                             style="position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1050; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14); max-height: 290px; overflow-y: auto;">
+                        </div>
                     </div>
                 </div>
             </div>
         </form>
 
-        @if($foundGuest)
-            <div class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between" style="gap: 0.5rem;">
-                <span class="status-pill confirm">
-                    <i class="la la-check-circle"></i> Returning guest loaded: {{ $foundGuest->full_name }} ({{ $foundGuest->phone }})
-                </span>
-                <small class="text-muted">Verify details below, select room rate &amp; stay dates, then click Register.</small>
-            </div>
-        @endif
+        <div id="loadedGuestBanner" class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between {{ $foundGuest ? '' : 'd-none' }}" style="gap: 0.5rem;">
+            <span class="status-pill confirm" id="loadedGuestPill">
+                <i class="la la-check-circle"></i>
+                @if($foundGuest)
+                    Returning guest loaded: {{ $foundGuest->full_name }} ({{ $foundGuest->phone }})
+                @endif
+            </span>
+            <small class="text-muted">Verify details below, select room rate &amp; stay dates, then click Register.</small>
+        </div>
     </div>
 </div>
 
@@ -277,15 +284,12 @@
                     </div>
 
                     <div class="d-flex flex-wrap justify-content-end pt-3 mt-2 border-top" style="gap: 0.6rem;">
-                        <button type="button" id="cancelBookingActionBtn" class="btn btn-outline-danger">
-                            <i class="la la-times-circle"></i> Cancel Booking
-                        </button>
                         @if($foundGuest)
                             <a href="{{ route('guests.create') }}" class="btn btn-shl-secondary">Reset Search</a>
                         @else
                             <button class="btn btn-shl-secondary" type="reset" id="resetRegFormBtn">Clear Form</button>
                         @endif
-                        <button class="btn btn-shl-primary" type="submit">
+                        <button class="btn btn-primary" type="submit">
                             <i class="la la-check-circle"></i> Register &amp; Create Booking
                         </button>
                     </div>
@@ -597,6 +601,185 @@
         if ($('#roomtype').val()) {
             runRoomAvailabilityCheck(false);
         }
+
+        // Live Returning Guest Lookup (by name, phone, or email) with multi-result selection
+        let guestSearchTimer = null;
+        let guestSearchRequest = null;
+        let lastSearchResults = [];
+
+        function escHtml(str) {
+            return $('<div>').text(str || '').html();
+        }
+
+        function fillGuestProfileForm(guest) {
+            if (!guest) return;
+
+            $('#title').val(guest.title || '');
+            $('#fname').val(guest.fname || '');
+            $('#lname').val(guest.lname || '');
+            $('input[name="gender"][value="' + (guest.gender === 'Female' ? 'Female' : 'Male') + '"]').prop('checked', true);
+            $('#adult').val(guest.adult_count || '1');
+            $('#children').val(guest.children_count !== '' ? guest.children_count : '0');
+            $('#phone').val(guest.phone || '');
+            $('#email').val(guest.email || '');
+            $('#dob').val(guest.dob || '');
+            $('#tribe').val(guest.tribe || '');
+            $('#occupation').val(guest.occupation || '');
+            $('#travel_from').val(guest.travel_from || '');
+            $('#travel_to').val(guest.travel_to || '');
+            $('textarea[name="address"]').val(guest.address || '');
+
+            if (window.refreshSearchableSelect) {
+                window.refreshSearchableSelect(document.getElementById('title'));
+                window.refreshSearchableSelect(document.getElementById('adult'));
+                window.refreshSearchableSelect(document.getElementById('children'));
+            }
+
+            const targetNation = guest.nation || 'Tanzanian';
+            $('#nation').val(targetNation);
+            if (window.refreshSearchableSelect) {
+                window.refreshSearchableSelect(document.getElementById('nation'));
+            }
+
+            lastCheckedAvailability = null;
+            $('#roomCheckResultBox').addClass('d-none').empty();
+
+            $.post("{{ route('ajax.countries') }}", { nationality: targetNation }, function (html) {
+                $(".nation").html(html);
+                if (guest.country) {
+                    $('#country').val(guest.country);
+                }
+                if (window.refreshSearchableSelect) {
+                    window.refreshSearchableSelect(document.getElementById('country'));
+                }
+                updateBookingSummary();
+            });
+
+            $.post("{{ route('ajax.roomRates') }}", { nationality: targetNation }, function (html) {
+                $(".roomtype").html(html);
+                $(".room").html('<option value="">Select Room</option>');
+                if (window.refreshSearchableSelect) {
+                    window.refreshSearchableSelect(document.getElementById('roomtype'));
+                    window.refreshSearchableSelect($('.room')[0]);
+                }
+                updateBookingSummary();
+            });
+
+            $('#returningGuestSearchInput').val(guest.full_name);
+            $('#resetLookupBtn').removeClass('d-none');
+            $('#loadedGuestPill').html('<i class="la la-check-circle"></i> Returning guest loaded: ' + escHtml(guest.full_name) + ' (' + escHtml(guest.phone) + ')');
+            $('#loadedGuestBanner').removeClass('d-none');
+            $('#guestLookupDropdown').addClass('d-none').empty();
+            updateBookingSummary();
+
+            Swal.mixin({
+                toast: true,
+                position: 'top-right',
+                showConfirmButton: false,
+                timer: 2200,
+                timerProgressBar: true
+            }).fire({
+                icon: 'success',
+                title: 'Guest loaded: ' + (guest.full_name || 'Guest')
+            });
+        }
+
+        function renderGuestSuggestions(guests) {
+            const box = $('#guestLookupDropdown');
+            lastSearchResults = guests || [];
+            box.empty();
+
+            if (!guests || guests.length === 0) {
+                box.html('<div class="px-3 py-2 small text-muted"><i class="la la-info-circle mr-1"></i> No matching returning guest found.</div>');
+                box.removeClass('d-none');
+                return;
+            }
+
+            const header = $('<div class="px-3 py-2 small font-weight-semibold text-muted border-bottom" style="background:#f8fafc;">')
+                .text(guests.length + (guests.length === 1 ? ' matching guest found — click to load' : ' matching guests found — select one to load'));
+            box.append(header);
+
+            guests.forEach(function (g, idx) {
+                const subParts = [];
+                if (g.phone) subParts.push('<i class="la la-phone"></i> ' + escHtml(g.phone));
+                if (g.email) subParts.push('<i class="la la-envelope"></i> ' + escHtml(g.email));
+                if (g.country) subParts.push(escHtml(g.country));
+                if (g.tribe || g.occupation) {
+                    subParts.push(escHtml([g.tribe, g.occupation].filter(Boolean).join(' • ')));
+                }
+
+                const item = $('<button type="button" class="btn btn-link text-left w-100 px-3 py-2 border-bottom guest-suggest-item" style="text-decoration:none; border-radius:0; display:block;">')
+                    .attr('data-idx', idx)
+                    .html(
+                        '<div class="d-flex justify-content-between align-items-center">' +
+                            '<strong class="text-dark" style="font-size:0.9rem;">' + escHtml(g.full_name) + '</strong>' +
+                            '<span class="badge badge-light text-primary" style="font-size:0.72rem;">Load Profile</span>' +
+                        '</div>' +
+                        '<div class="small text-muted mt-1" style="font-size:0.78rem;">' + subParts.join(' &nbsp;&bull;&nbsp; ') + '</div>'
+                    );
+                item.on('mouseenter', function () { $(this).css('background', '#f8fafc'); });
+                item.on('mouseleave', function () { $(this).css('background', '#ffffff'); });
+                box.append(item);
+            });
+
+            box.removeClass('d-none');
+        }
+
+        function fetchGuestSuggestions(query, autoSelectIfSingle) {
+            const q = (query || '').trim();
+            if (q.length < 2) {
+                $('#guestLookupDropdown').addClass('d-none').empty();
+                return;
+            }
+
+            if (guestSearchRequest) {
+                guestSearchRequest.abort();
+            }
+
+            guestSearchRequest = $.getJSON("{{ route('guests.search') }}", { q: q })
+                .done(function (res) {
+                    const guests = (res && res.ok && Array.isArray(res.guests)) ? res.guests : [];
+                    if (autoSelectIfSingle && guests.length === 1) {
+                        fillGuestProfileForm(guests[0]);
+                    } else {
+                        renderGuestSuggestions(guests);
+                    }
+                });
+        }
+
+        $('#returningGuestSearchInput').on('input', function () {
+            const val = $(this).val();
+            if (val.trim().length > 0) {
+                $('#resetLookupBtn').removeClass('d-none');
+            }
+            clearTimeout(guestSearchTimer);
+            guestSearchTimer = setTimeout(function () {
+                fetchGuestSuggestions(val, false);
+            }, 220);
+        });
+
+        $('#returningGuestLookupForm').on('submit', function (e) {
+            e.preventDefault();
+            const q = ($('#returningGuestSearchInput').val() || '').trim();
+            if (q.length < 2) {
+                Swal.fire({ text: 'Please enter at least 2 characters (name, phone, or email).', icon: 'info' });
+                return;
+            }
+            fetchGuestSuggestions(q, true);
+        });
+
+        $(document).on('click', '.guest-suggest-item', function () {
+            const idx = parseInt($(this).attr('data-idx'), 10);
+            if (!isNaN(idx) && lastSearchResults[idx]) {
+                fillGuestProfileForm(lastSearchResults[idx]);
+            }
+        });
+
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('#guestLookupWrap').length) {
+                $('#guestLookupDropdown').addClass('d-none');
+            }
+        });
     });
 
     @if($searchToast)

@@ -23,7 +23,7 @@
                 <i class="la la-user-plus"></i> New Guest
             </a>
             <a href="{{ route('lodge.status') }}" class="btn btn-hero-ghost">
-                <i class="la la-bar-chart-o"></i> Rooms Status
+                <i class="la la-bar-chart-o"></i> Vacancies
             </a>
             <a href="{{ route('payments.confirm') }}" class="btn btn-hero-ghost">
                 <i class="la la-money"></i> Confirm Pay
@@ -306,7 +306,7 @@
                             </div>
 
                             <div id="availPaymentFields" class="row mt-2 d-none">
-                                <div class="col-12 col-md-4 form-group mb-md-0">
+                                <div id="availPayMethodCol" class="col-12 form-group mb-md-0">
                                     <label for="availPayMethod">Payment Method <span class="text-danger">*</span></label>
                                     <select id="availPayMethod" name="paymentMethod" class="form-control">
                                         <option value="">-- Select Method --</option>
@@ -359,6 +359,7 @@
             const isAdv = (mode === 'advance_pay');
 
             $('#availPaymentFields').toggleClass('d-none', !needsPay);
+            $('#availPayMethodCol').toggleClass('col-md-4', isAdv);
             $('.avail-adv-only').toggleClass('d-none', !isAdv);
 
             $('#availPayMethod').prop('required', needsPay);

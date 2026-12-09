@@ -32,7 +32,7 @@
                 <i class="la la-user-plus"></i> Register Guest
             </a>
             <a href="{{ route('lodge.status') }}" class="btn btn-hero-ghost">
-                <i class="la la-bar-chart-o"></i> Rooms Status
+                <i class="la la-bar-chart-o"></i> Vacancies
             </a>
             @if($countBookingGuest > 0)
                 <a href="{{ route('bookings.index') }}" class="btn btn-hero-ghost">
@@ -182,126 +182,70 @@
     </div>
 </div>
 
-<!-- Row 2: Occupancy & Room Map + Booking/Revenue Health -->
+<!-- Row 2: Occupancy & Live Room Board -->
 <div class="row">
-    <!-- Occupancy & Live Room Grid -->
-    <div class="col-12 col-md-6 col-xl-6 mb-4">
-        <div class="card h-100 mb-0">
+    <div class="col-12 mb-4">
+        <div class="card mb-0">
             <div class="card-header card-header-flex">
-                <div class="card-title">Room Occupancy</div>
-                <a href="{{ route('lodge.status') }}" class="btn btn-xs btn-outline-primary">Full Status</a>
+                <div class="card-title"><i class="la la-bed text-danger mr-1"></i> Room Occupancy &amp; Live Room Board</div>
+                <a href="{{ route('lodge.status') }}" class="btn btn-xs btn-outline-primary">Vacancies</a>
             </div>
             <div class="card-body">
-                <div class="occupancy-wrap">
-                    <div class="donut-box">
-                        <svg class="donut-svg" viewBox="0 0 118 118" aria-label="Occupancy rate {{ $occupancyRate }}%">
-                            <circle cx="59" cy="59" r="48" fill="none" stroke="#e2e8f0" stroke-width="11"/>
-                            <circle cx="59" cy="59" r="48" fill="none" stroke="#c81e2b" stroke-width="11"
-                                    stroke-linecap="round"
-                                    stroke-dasharray="{{ number_format($circumference, 2, '.', '') }}"
-                                    stroke-dashoffset="{{ number_format($dashOffset, 2, '.', '') }}"/>
-                        </svg>
-                        <div class="donut-center">
-                            <span class="donut-pct">{{ $occupancyRate }}%</span>
-                            <span class="donut-caption">Occupied</span>
+                <div class="row align-items-center">
+                    <!-- Left: Donut & Compact Occupancy Metrics -->
+                    <div class="col-12 col-lg-5 mb-4 mb-lg-0 pr-lg-4">
+                        <div class="d-flex flex-wrap flex-sm-nowrap align-items-center justify-content-center justify-content-sm-start" style="gap: 1.5rem;">
+                            <div class="donut-box flex-shrink-0">
+                                <svg class="donut-svg" viewBox="0 0 118 118" aria-label="Occupancy rate {{ $occupancyRate }}%">
+                                    <circle cx="59" cy="59" r="48" fill="none" stroke="#e2e8f0" stroke-width="11"/>
+                                    <circle cx="59" cy="59" r="48" fill="none" stroke="#c81e2b" stroke-width="11"
+                                            stroke-linecap="round"
+                                            stroke-dasharray="{{ number_format($circumference, 2, '.', '') }}"
+                                            stroke-dashoffset="{{ number_format($dashOffset, 2, '.', '') }}"/>
+                                </svg>
+                                <div class="donut-center">
+                                    <span class="donut-pct">{{ $occupancyRate }}%</span>
+                                    <span class="donut-caption">Occupied</span>
+                                </div>
+                            </div>
+
+                            <div class="flex-grow-1 w-100" style="min-width: 180px;">
+                                <div class="d-flex justify-content-between align-items-center p-2 px-3 mb-2" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px;">
+                                    <span class="small font-weight-semibold text-dark"><span class="legend-dot" style="background:#059669;"></span>Available</span>
+                                    <strong class="text-success" style="font-size: 1.05rem;">{{ $unbookedCount }}</strong>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center p-2 px-3 mb-2" style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px;">
+                                    <span class="small font-weight-semibold text-dark"><span class="legend-dot" style="background:#c81e2b;"></span>Booked</span>
+                                    <strong class="text-danger" style="font-size: 1.05rem;">{{ $bookedCount }}</strong>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center p-2 px-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                                    <span class="small font-weight-semibold text-muted"><span class="legend-dot" style="background:#64748b;"></span>Total Rooms</span>
+                                    <strong class="text-dark" style="font-size: 1.05rem;">{{ $countRoom }}</strong>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="occupancy-legend">
-                        <div class="legend-row">
-                            <span><span class="legend-dot" style="background:#059669;"></span>Available</span>
-                            <strong>{{ $unbookedCount }}</strong>
+                    <!-- Right: Live Room Board -->
+                    <div class="col-12 col-lg-7 pl-lg-4" style="border-left: 1px solid #e2e8f0;">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 0.5rem;">
+                            <small class="text-uppercase font-weight-bold text-muted" style="letter-spacing: 0.04em;">Live Room Board</small>
+                            <small class="text-muted">
+                                <span class="legend-dot" style="background:#059669;"></span>Free &nbsp;&bull;&nbsp;
+                                <span class="legend-dot" style="background:#c81e2b;"></span>Booked
+                            </small>
                         </div>
-                        <div class="legend-row">
-                            <span><span class="legend-dot" style="background:#c81e2b;"></span>Booked</span>
-                            <strong>{{ $bookedCount }}</strong>
+                        <div class="room-chip-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 0.55rem;">
+                            @forelse($roomTiles as $tile)
+                                <div class="room-chip {{ $tile['state'] }} m-0" style="width: 100%; text-align: center;" title="Room {{ $tile['roomnumber'] }} ({{ $tile['category'] }} - TZS {{ number_format($tile['price']) }}) - {{ ucfirst($tile['state']) }}">
+                                    <span class="room-chip-num">#{{ $tile['roomnumber'] }}</span>
+                                    <span class="room-chip-cat">{{ $tile['category'] }}</span>
+                                    <span class="d-block font-weight-bold mt-1" style="font-size: 0.72rem; opacity: 0.9;">TZS {{ number_format($tile['price']) }}</span>
+                                </div>
+                            @empty
+                                <p class="text-muted small mb-0">No rooms configured yet.</p>
+                            @endforelse
                         </div>
-                        <div class="legend-row">
-                            <span><span class="legend-dot" style="background:#d97706;"></span>Waiting Pay</span>
-                            <strong>{{ $attemptingCount }}</strong>
-                        </div>
-                        <div class="legend-row">
-                            <span><span class="legend-dot" style="background:#64748b;"></span>Total Rooms</span>
-                            <strong>{{ $countRoom }}</strong>
-                        </div>
-                    </div>
-                </div>
-
-                <hr class="my-3">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <small class="text-uppercase font-weight-bold text-muted">Live Room Board</small>
-                    <small class="text-muted">Green: Free &bull; Red: Booked</small>
-                </div>
-                <div class="room-chip-grid">
-                    @forelse($roomTiles as $tile)
-                        <div class="room-chip {{ $tile['state'] }}" title="Room {{ $tile['roomnumber'] }} ({{ $tile['category'] }}) - {{ ucfirst($tile['state']) }}">
-                            <span class="room-chip-num">#{{ $tile['roomnumber'] }}</span>
-                            <span class="room-chip-cat">{{ $tile['category'] }}</span>
-                        </div>
-                    @empty
-                        <p class="text-muted small mb-0">No rooms configured yet.</p>
-                    @endforelse
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Revenue & Payment Breakdown -->
-    <div class="col-12 col-md-6 col-xl-6 mb-4">
-        <div class="card h-100 mb-0">
-            <div class="card-header card-header-flex">
-                <div class="card-title">Booking &amp; Payment Health</div>
-                <a href="{{ route('payments.index') }}" class="btn btn-xs btn-outline-primary">All Payments</a>
-            </div>
-            <div class="card-body">
-                <div class="rev-strip">
-                    <div class="rev-box">
-                        <div class="rev-box-label">Total Collected</div>
-                        <div class="rev-box-val text-success">Tsh. {{ number_format($totalCollectedRevenue) }}</div>
-                    </div>
-                    <div class="rev-box">
-                        <div class="rev-box-label">Pending Balance</div>
-                        <div class="rev-box-val text-danger">Tsh. {{ number_format($totalOutstanding) }}</div>
-                    </div>
-                </div>
-
-                <div class="metric-bar-group">
-                    <div class="metric-bar-head">
-                        <span class="font-weight-bold text-dark">Complete Payments</span>
-                        <span class="text-muted font-weight-bold">{{ $completePaymentsCount }} ({{ $completePct }}%)</span>
-                    </div>
-                    <div class="progress metric-progress">
-                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ $completePct }}%" aria-valuenow="{{ $completePct }}" aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>
-                </div>
-
-                <div class="metric-bar-group">
-                    <div class="metric-bar-head">
-                        <span class="font-weight-bold text-dark">Advance Payments</span>
-                        <span class="text-muted font-weight-bold">{{ $advancePaymentsCount }} ({{ $advancePct }}%)</span>
-                    </div>
-                    <div class="progress metric-progress">
-                        <div class="progress-bar bg-info" role="progressbar" style="width: {{ $advancePct }}%" aria-valuenow="{{ $advancePct }}" aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>
-                </div>
-
-                <div class="metric-bar-group">
-                    <div class="metric-bar-head">
-                        <span class="font-weight-bold text-dark">Awaiting Confirmation</span>
-                        <span class="text-muted font-weight-bold">{{ $attemptingCount }} ({{ $waitingPct }}%)</span>
-                    </div>
-                    <div class="progress metric-progress">
-                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ $waitingPct }}%" aria-valuenow="{{ $waitingPct }}" aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>
-                </div>
-
-                <div class="metric-bar-group">
-                    <div class="metric-bar-head">
-                        <span class="font-weight-bold text-dark">Cancelled Bookings</span>
-                        <span class="text-muted font-weight-bold">{{ $cancelledBookingsCount }} ({{ $cancelledPct }}%)</span>
-                    </div>
-                    <div class="progress metric-progress">
-                        <div class="progress-bar bg-danger" role="progressbar" style="width: {{ $cancelledPct }}%" aria-valuenow="{{ $cancelledPct }}" aria-valuemin="0" aria-valuemax="100"></div>
                     </div>
                 </div>
             </div>

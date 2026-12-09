@@ -18,8 +18,8 @@
                 Currently checked-in guests, assigned rooms, payment status, and instant PDF or Excel reports.
             </p>
         </div>
-        <div class="dash-hero-actions">
-            <form method="POST" action="{{ route('reports.inhouse.pdf') }}" class="d-inline">
+        <div class="dash-hero-actions d-flex align-items-center" style="gap: 0.5rem;">
+            <form method="POST" action="{{ route('reports.inhouse.pdf') }}" class="d-inline-flex m-0 align-items-center">
                 @csrf
                 <button type="submit" class="btn btn-hero-primary">
                     <i class="la la-file-pdf-o"></i> Download PDF
@@ -29,7 +29,7 @@
                 <i class="la la-file-excel-o"></i> Export Excel
             </a>
             <a href="{{ route('lodge.status') }}" class="btn btn-hero-ghost">
-                <i class="la la-bar-chart-o"></i> Rooms Status
+                <i class="la la-bar-chart-o"></i> Vacancies
             </a>
         </div>
     </div>

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\CashReceive;
 use App\Models\Hotel;
 use App\Models\Payment;
 use App\Models\Room;
@@ -44,6 +45,29 @@ class LodgeQueryService
         ];
     }
 
+    private function normalizeTime(?string $time, string $fallback): string
+    {
+        $t = trim((string) ($time ?: $fallback));
+        if (strlen($t) === 5) {
+            return $t.':00';
+        }
+
+        return $t;
+    }
+
+    private function normalizeDateTime(string $value, string $defaultTime): string
+    {
+        $trimmed = trim($value);
+        if (strlen($trimmed) === 10) {
+            return $trimmed.' '.$defaultTime;
+        }
+        if (strlen($trimmed) === 16) {
+            return $trimmed.':00';
+        }
+
+        return $trimmed;
+    }
+
     /**
      * Query confirmed bookings with Paid or Advance payments overlapping a date window.
      */
@@ -52,30 +76,39 @@ class LodgeQueryService
         ?string $checkoutdate = null,
         ?string $nowdatetime = null
     ): Collection {
-        if ($checkindate === null || $checkoutdate === null || $nowdatetime === null) {
+        $isCurrentInhouseQuery = ($checkindate === null && $checkoutdate === null && $nowdatetime === null);
+        $hotel = $this->getHotel();
+
+        $query = Booking::query()
+            ->with(['guest', 'room.roomType', 'payment'])
+            ->where('bookingstatus', 'confirm');
+
+        if ($isCurrentInhouseQuery) {
+            $now = Carbon::now('Africa/Nairobi');
+            $todayStart = $now->copy()->startOfDay()->format('Y-m-d H:i:s');
+            $tomorrowStart = $now->copy()->addDay()->startOfDay()->format('Y-m-d H:i:s');
+            $nowHm = $now->format('H:i');
+            $inHm = substr((string) ($hotel?->checkintime ?? '11:00'), 0, 5);
+            $outHm = substr((string) ($hotel?->checkouttime ?? '10:00'), 0, 5);
+
+            $inCutoff = ($nowHm >= $inHm) ? $tomorrowStart : $todayStart;
+            $outCutoff = ($nowHm >= $outHm) ? $tomorrowStart : $todayStart;
+
+            $query->where('checkindate', '<', $inCutoff)
+                ->where('checkoutdate', '>=', $outCutoff);
+        } else {
             $window = $this->todayWindow();
-            $checkindate ??= $window['checkindate'];
-            $checkoutdate ??= $window['checkoutdate'];
-            $nowdatetime ??= $window['nowdatetime'];
+            $inTime = $this->normalizeTime($hotel?->checkintime, '11:00:00');
+            $outTime = $this->normalizeTime($hotel?->checkouttime, '10:00:00');
+            $start = $this->normalizeDateTime($checkindate ?? $window['checkindate'], $inTime);
+            $end = $this->normalizeDateTime($checkoutdate ?? $window['checkoutdate'], $outTime);
+
+            // Strict interval overlap: a guest checking out at 10:00 does NOT block a new check-in at 10:00.
+            $query->where('checkindate', '<', $end)
+                ->where('checkoutdate', '>', $start);
         }
 
-        return Booking::query()
-            ->with(['guest', 'room.roomType', 'payment'])
-            ->where('bookingstatus', 'confirm')
-            ->where('checkindate', '<', $checkoutdate)
-            ->where('checkoutdate', '>=', $nowdatetime)
-            ->where(function ($query) use ($checkindate, $checkoutdate) {
-                $query->where(function ($q) use ($checkindate) {
-                    $q->where('checkindate', '<=', $checkindate)
-                        ->where('checkoutdate', '>=', $checkindate);
-                })
-                    ->orWhere(function ($q) use ($checkoutdate) {
-                        $q->where('checkindate', '<=', $checkoutdate)
-                            ->where('checkoutdate', '>=', $checkoutdate);
-                    })
-                    ->orWhereBetween('checkindate', [$checkindate, $checkoutdate])
-                    ->orWhereBetween('checkoutdate', [$checkindate, $checkoutdate]);
-            })
+        return $query
             ->whereHas('payment', function ($q) {
                 $q->whereIn('paymentstatus', ['Paid', 'paid', 'Advance']);
             })
@@ -84,16 +117,21 @@ class LodgeQueryService
     }
 
     /**
-     * Query confirmed future bookings with Paid or Advance payments (arriving tomorrow or later).
+     * Query confirmed future bookings with Paid or Advance payments whose check-in time has not yet arrived.
      */
     public function getComingInhouseBookings(): Collection
     {
-        $tomorrowStart = Carbon::now('Africa/Nairobi')->addDay()->startOfDay()->format('Y-m-d H:i:s');
+        $hotel = $this->getHotel();
+        $now = Carbon::now('Africa/Nairobi');
+        $todayStart = $now->copy()->startOfDay()->format('Y-m-d H:i:s');
+        $tomorrowStart = $now->copy()->addDay()->startOfDay()->format('Y-m-d H:i:s');
+        $inHm = substr((string) ($hotel?->checkintime ?? '11:00'), 0, 5);
+        $inCutoff = ($now->format('H:i') >= $inHm) ? $tomorrowStart : $todayStart;
 
         return Booking::query()
             ->with(['guest', 'room.roomType', 'payment.advances'])
             ->where('bookingstatus', 'confirm')
-            ->where('checkindate', '>=', $tomorrowStart)
+            ->where('checkindate', '>=', $inCutoff)
             ->whereHas('payment', function ($q) {
                 $q->whereIn('paymentstatus', ['Paid', 'paid', 'Advance']);
             })
@@ -187,6 +225,73 @@ class LodgeQueryService
         $inHouseCount = $this->getOccupiedBookings()->count();
         $comingInhouseCount = $this->getComingInhouseBookings()->count();
         $subscribersCount = Subscription::query()->count();
+        $pendingHandoversCount = CashReceive::query()
+            ->where('status', 'Pending')
+            ->count();
+
+        $notifications = [];
+
+        if ($pendingBookingsCount > 0) {
+            $notifications[] = [
+                'id' => 'pending_bookings',
+                'title' => 'Pending Bookings',
+                'count' => $pendingBookingsCount,
+                'description' => $pendingBookingsCount === 1
+                    ? '1 guest booking is waiting for room confirmation.'
+                    : "{$pendingBookingsCount} guest bookings are waiting for room confirmation.",
+                'url' => route('bookings.index'),
+                'icon' => 'la-calendar-check-o',
+                'color' => '#d97706',
+                'bg' => 'rgba(217, 119, 6, 0.12)',
+            ];
+        }
+
+        if ($waitingPaymentsCount > 0) {
+            $notifications[] = [
+                'id' => 'waiting_payments',
+                'title' => 'Waiting Payments',
+                'count' => $waitingPaymentsCount,
+                'description' => $waitingPaymentsCount === 1
+                    ? '1 confirmed booking is waiting for payment collection.'
+                    : "{$waitingPaymentsCount} confirmed bookings are waiting for payment collection.",
+                'url' => route('payments.confirm'),
+                'icon' => 'la-money',
+                'color' => '#c81e2b',
+                'bg' => 'rgba(200, 30, 43, 0.12)',
+            ];
+        }
+
+        if ($comingInhouseCount > 0) {
+            $notifications[] = [
+                'id' => 'coming_inhouse',
+                'title' => 'Coming In-House',
+                'count' => $comingInhouseCount,
+                'description' => $comingInhouseCount === 1
+                    ? '1 confirmed & paid guest arrival is scheduled.'
+                    : "{$comingInhouseCount} confirmed & paid guest arrivals are scheduled.",
+                'url' => route('inhouse.coming'),
+                'icon' => 'la-clock-o',
+                'color' => '#2563eb',
+                'bg' => 'rgba(37, 99, 235, 0.12)',
+            ];
+        }
+
+        if ($pendingHandoversCount > 0 && Auth::user()?->canAccessReports()) {
+            $notifications[] = [
+                'id' => 'pending_handovers',
+                'title' => 'Pending Daily Handovers',
+                'count' => $pendingHandoversCount,
+                'description' => $pendingHandoversCount === 1
+                    ? '1 staff cash handover is awaiting approval.'
+                    : "{$pendingHandoversCount} staff cash handovers are awaiting approval.",
+                'url' => route('handovers.index'),
+                'icon' => 'la-exchange',
+                'color' => '#059669',
+                'bg' => 'rgba(5, 150, 105, 0.12)',
+            ];
+        }
+
+        $notificationBadgeCount = $pendingBookingsCount + $waitingPaymentsCount + (Auth::user()?->canAccessReports() ? $pendingHandoversCount : 0);
 
         return [
             'countBookingGuest' => $pendingBookingsCount,
@@ -194,6 +299,8 @@ class LodgeQueryService
             'countInhouse' => $inHouseCount,
             'countComingInhouse' => $comingInhouseCount,
             'countSubscribers' => $subscribersCount,
+            'notifications' => $notifications,
+            'notificationBadgeCount' => $notificationBadgeCount,
         ];
     }
 

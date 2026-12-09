@@ -35,7 +35,6 @@
                 <th class="text-center">Days</th>
                 <th class="text-center">Adult</th>
                 <th class="text-center">Child</th>
-                <th>Signature</th>
             </tr>
         </thead>
         <tbody>
@@ -53,11 +52,10 @@
                     <td class="text-center">{{ $booking->bookingdays }}</td>
                     <td class="text-center">{{ $guest?->adult_count }}</td>
                     <td class="text-center">{{ $guest?->children_count }}</td>
-                    <td></td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="12" class="text-center">No in-house guests found for today.</td>
+                    <td colspan="11" class="text-center">No in-house guests found for today.</td>
                 </tr>
             @endforelse
         </tbody>
@@ -65,7 +63,8 @@
 
     <div class="footer">
         <p><strong>Printed By:</strong> {{ $staffName }}<br>
-        <strong>Printed On:</strong> {{ $printedAt }}</p>
+        <strong>Printed On:</strong> {{ $printedAt }}<br><br>
+        <strong>Signature:</strong> _______________________________</p>
     </div>
 </body>
 </html>

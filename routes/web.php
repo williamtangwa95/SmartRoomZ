@@ -55,6 +55,7 @@ Route::middleware('auth')->group(function () {
 
     // Guest Registration
     Route::match(['get', 'post'], '/guests/register', [GuestController::class, 'create'])->name('guests.create');
+    Route::get('/guests/search', [GuestController::class, 'search'])->name('guests.search');
     Route::post('/guests/store', [GuestController::class, 'store'])->name('guests.store');
 
     // Pending Bookings & Confirmation

@@ -52,8 +52,9 @@ class InhouseController extends Controller
     public function coming(): View
     {
         $hotel = $this->lodgeQuery->getHotel();
-        $today = Carbon::now('Africa/Nairobi')->startOfDay();
-        $todayLabel = 'Upcoming from '.$today->copy()->addDay()->format('d M Y');
+        $now = Carbon::now('Africa/Nairobi');
+        $today = $now->copy()->startOfDay();
+        $todayLabel = 'Upcoming arrivals after '.$now->format('d M Y, H:i');
 
         $bookings = $this->lodgeQuery->getComingInhouseBookings();
 

@@ -22,7 +22,14 @@ class LodgeSystemTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Carbon::setTestNow(Carbon::today('Africa/Nairobi')->setTime(12, 0, 0));
         $this->seed(LodgeDatabaseSeeder::class);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 
     public function test_unauthenticated_users_are_redirected_to_login(): void
@@ -1335,5 +1342,291 @@ class LodgeSystemTest extends TestCase
             ->assertOk()
             ->assertSee('Room Swapped')
             ->assertSee('Guest prefers quieter room #' . $roomC->roomnumber);
+    }
+
+    public function test_today_booking_before_checkin_time_appears_in_coming_inhouse_not_inhouse(): void
+    {
+        $staff = Staff::query()->firstOrFail();
+        $this->actingAs($staff);
+
+        // Configure hotel checkintime & checkouttime to 10:00 and set current time to 09:53 AM
+        $hotel = Hotel::query()->firstOrFail();
+        $hotel->update([
+            'checkintime' => '10:00',
+            'checkouttime' => '10:00',
+        ]);
+
+        Carbon::setTestNow(Carbon::today('Africa/Nairobi')->setTime(9, 53, 0));
+
+        $today = Carbon::now('Africa/Nairobi')->toDateString();
+        $yesterday = Carbon::now('Africa/Nairobi')->subDay()->toDateString();
+        $tomorrow = Carbon::now('Africa/Nairobi')->addDay()->toDateString();
+
+        $room = Room::query()->where('roomtypeID', 11)->where('roomnumber', '!=', 'Default')->firstOrFail();
+
+        // Previous-night guest checking out today at 10:00
+        $this->post('/guests/store', [
+            'title' => 'Miss.',
+            'fname' => 'CheckoutSoon',
+            'lname' => 'Guest',
+            'gender' => 'Female',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711000111',
+            'dob' => '1992-01-01',
+            'tribe' => 'Haya',
+            'occupation' => 'Nurse',
+            'travel_from' => 'Mwanza',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $yesterday,
+            'dateout' => $today,
+        ])->assertRedirect('/bookings');
+
+        $prevBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $this->post("/bookings/{$prevBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $room->roomID,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Cash',
+        ])->assertRedirect('/payments');
+
+        // At 10:40 AM (after 10:00 checkout), $room must be available for today -> tomorrow
+        // on both /lodge-status and /ajax/check-rooms (checkout at 10:00 does NOT block check-in at 10:00).
+        Carbon::setTestNow(Carbon::today('Africa/Nairobi')->setTime(10, 40, 0));
+
+        $this->get("/lodge-status?datein={$today}&dateout={$tomorrow}&roomtype_id=11")
+            ->assertOk()
+            ->assertDontSee('CheckoutSoon Guest');
+
+        $checkRes = $this->postJson('/ajax/check-rooms', [
+            'roomtype_id' => 11,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertOk()->assertJsonPath('ok', true);
+
+        $availableIds = collect($checkRes->json('rooms'))->pluck('roomID')->all();
+        $this->assertContains($room->roomID, $availableIds);
+
+        // Reset clock back to 09:53 AM to verify pre-10:00 Coming In-House behavior
+        Carbon::setTestNow(Carbon::today('Africa/Nairobi')->setTime(9, 53, 0));
+
+        // Today's incoming guest checking in today at 10:00
+        $this->post('/guests/store', [
+            'title' => 'Mr.',
+            'fname' => 'ArrivingTenAM',
+            'lname' => 'Guest',
+            'gender' => 'Male',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0711000222',
+            'dob' => '1990-01-01',
+            'tribe' => 'Sukuma',
+            'occupation' => 'Trader',
+            'travel_from' => 'Dodoma',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertRedirect('/bookings');
+
+        $todayBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $this->post("/bookings/{$todayBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $room->roomID,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Cash',
+        ])->assertRedirect('/payments');
+
+        // At 09:53 AM: CheckoutSoon is still In-House; ArrivingTenAM is in Coming In-House (NOT In-House)
+        $this->get('/inhouse')->assertOk()
+            ->assertSee('CheckoutSoon Guest')
+            ->assertDontSee('ArrivingTenAM Guest');
+
+        $this->get('/coming-inhouse')->assertOk()
+            ->assertSee('ArrivingTenAM Guest')
+            ->assertSee('Today');
+
+        // At 10:00 AM: CheckoutSoon checks out, and ArrivingTenAM becomes In-House
+        Carbon::setTestNow(Carbon::today('Africa/Nairobi')->setTime(10, 0, 0));
+
+        $this->get('/inhouse')->assertOk()
+            ->assertSee('ArrivingTenAM Guest')
+            ->assertDontSee('CheckoutSoon Guest');
+
+        $this->get('/coming-inhouse')->assertOk()
+            ->assertDontSee('ArrivingTenAM Guest');
+    }
+
+    public function test_live_returning_guest_lookup_searches_by_name_phone_email_and_returns_multiple(): void
+    {
+        $staff = Staff::query()->firstOrFail();
+        $this->actingAs($staff);
+
+        $today = Carbon::now('Africa/Nairobi')->toDateString();
+        $tomorrow = Carbon::now('Africa/Nairobi')->addDay()->toDateString();
+
+        // Create two guests sharing first name "ZanzibarLookup" with different last names & phones
+        foreach ([
+            ['fname' => 'ZanzibarLookup', 'lname' => 'Alpha', 'phone' => '0659790955', 'email' => 'z.alpha@example.com'],
+            ['fname' => 'ZanzibarLookup', 'lname' => 'Beta', 'phone' => '0754112233', 'email' => 'z.beta@example.com'],
+        ] as $row) {
+            $this->post('/guests/store', [
+                'title' => 'Mr.',
+                'fname' => $row['fname'],
+                'lname' => $row['lname'],
+                'gender' => 'Male',
+                'adult' => 1,
+                'children' => 0,
+                'nation' => 'Tanzanian',
+                'country' => 'Tanzania, United Republic of',
+                'email' => $row['email'],
+                'phone' => $row['phone'],
+                'dob' => '1990-01-01',
+                'tribe' => 'Sukuma',
+                'occupation' => 'Trader',
+                'travel_from' => 'Mwanza',
+                'travel_to' => 'Morogoro',
+                'address' => 'Kihonda',
+                'roomtype' => 11,
+                'datein' => $today,
+                'dateout' => $tomorrow,
+            ])->assertRedirect('/bookings');
+        }
+
+        // Live search by first name returns both candidates so user can select the right one
+        $multiRes = $this->getJson('/guests/search?q=ZanzibarLookup')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+        $this->assertCount(2, $multiRes->json('guests'));
+
+        // Live search by full name ("ZanzibarLookup Beta") narrows to 1 exact match with profile fields
+        $exactRes = $this->getJson('/guests/search?q=ZanzibarLookup+Beta')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+        $this->assertCount(1, $exactRes->json('guests'));
+        $this->assertEquals('0754112233', $exactRes->json('guests.0.phone'));
+        $this->assertEquals('Kihonda', $exactRes->json('guests.0.address'));
+
+        // Search by phone still works
+        $this->getJson('/guests/search?q=0659790955')
+            ->assertOk()
+            ->assertJsonCount(1, 'guests')
+            ->assertJsonPath('guests.0.lname', 'Alpha');
+    }
+
+    public function test_booking_report_filters_by_booking_status_and_payment_status(): void
+    {
+        $owner = Staff::query()->where('roleID', 1)->firstOrFail();
+        $this->actingAs($owner);
+
+        $today = Carbon::now('Africa/Nairobi')->toDateString();
+        $tomorrow = Carbon::now('Africa/Nairobi')->addDay()->toDateString();
+
+        // 1. Confirmed + Paid booking
+        $this->post('/guests/store', [
+            'title' => 'Mr.',
+            'fname' => 'ReportPaid',
+            'lname' => 'Guest',
+            'gender' => 'Male',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0712000111',
+            'dob' => '1990-01-01',
+            'tribe' => 'Chagga',
+            'occupation' => 'Engineer',
+            'travel_from' => 'Arusha',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 11,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertRedirect('/bookings');
+        $paidBooking = Booking::query()->orderByDesc('bookingID')->firstOrFail();
+        $room = Room::query()->where('roomtypeID', 11)->where('roomnumber', '!=', 'Default')->firstOrFail();
+        $this->post("/bookings/{$paidBooking->bookingID}/confirm-and-pay", [
+            'newrate2' => 11,
+            'roomID' => $room->roomID,
+            'action_mode' => 'full_pay',
+            'paymentMethod' => 'Cash',
+        ])->assertRedirect('/payments');
+
+        // 2. Pending + Unpaid booking
+        $this->post('/guests/store', [
+            'title' => 'Ms.',
+            'fname' => 'ReportPending',
+            'lname' => 'Guest',
+            'gender' => 'Female',
+            'adult' => 1,
+            'children' => 0,
+            'nation' => 'Tanzanian',
+            'country' => 'Tanzania, United Republic of',
+            'email' => '',
+            'phone' => '0712000222',
+            'dob' => '1991-02-02',
+            'tribe' => 'Haya',
+            'occupation' => 'Teacher',
+            'travel_from' => 'Mwanza',
+            'travel_to' => 'Morogoro',
+            'address' => '',
+            'roomtype' => 12,
+            'datein' => $today,
+            'dateout' => $tomorrow,
+        ])->assertRedirect('/bookings');
+
+        // Filter by booking_status=pending & payment_status=unpaid -> sees ReportPending, not ReportPaid
+        $this->get('/reports?type=bookings&period=this_month&booking_status=pending&payment_status=unpaid')
+            ->assertOk()
+            ->assertSee('ReportPending Guest')
+            ->assertDontSee('ReportPaid Guest');
+
+        // Filter by booking_status=confirm & payment_status=paid -> sees ReportPaid, not ReportPending
+        $this->get('/reports?type=bookings&period=this_month&booking_status=confirm&payment_status=paid')
+            ->assertOk()
+            ->assertSee('ReportPaid Guest')
+            ->assertDontSee('ReportPending Guest');
+
+        // Print export also respects filters & includes Booking Cash Summary
+        $this->get('/reports/export?type=bookings&period=this_month&booking_status=confirm&payment_status=paid&format=print')
+            ->assertOk()
+            ->assertSee('ReportPaid Guest')
+            ->assertDontSee('ReportPending Guest')
+            ->assertSee('BOOKING CASH SUMMARY')
+            ->assertSee('Net Cash Amount Paid (Paid - Refund)');
+
+        // PDF export succeeds with Booking Cash Summary
+        $this->get('/reports/export?type=bookings&period=this_month&format=pdf')
+            ->assertOk();
+
+        // Excel export includes Paid, Refund, Cancelled, and Net Cash summary at the bottom
+        $excelResponse = $this->get('/reports/export?type=bookings&period=this_month&format=excel')
+            ->assertOk();
+
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'booking_report_').'.xlsx';
+        ob_start();
+        $excelResponse->sendContent();
+        $binary = ob_get_clean();
+        file_put_contents($tmpXlsx, $binary);
+
+        $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmpXlsx);
+        $sheetText = collect($spreadsheet->getActiveSheet()->toArray())->flatten()->filter()->implode(' | ');
+        @unlink($tmpXlsx);
+
+        $this->assertStringContainsString('BOOKING CASH SUMMARY', $sheetText);
+        $this->assertStringContainsString('Sum of Paid', $sheetText);
+        $this->assertStringContainsString('Sum of Refund', $sheetText);
+        $this->assertStringContainsString('Sum of Cancelled', $sheetText);
+        $this->assertStringContainsString('Net Cash Amount Paid (Paid - Refund)', $sheetText);
     }
 }

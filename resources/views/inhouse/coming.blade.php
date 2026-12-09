@@ -23,7 +23,7 @@
                 <i class="la la-users"></i> In-House Now
             </a>
             <a href="{{ route('lodge.status') }}" class="btn btn-hero-ghost">
-                <i class="la la-bar-chart-o"></i> Rooms Status
+                <i class="la la-bar-chart-o"></i> Vacancies
             </a>
         </div>
     </div>
@@ -163,7 +163,11 @@
                                             <div>{{ $booking->date_in }} &rarr; {{ $booking->date_out }}</div>
                                             <small class="text-muted">
                                                 {{ $booking->bookingdays }} {{ $booking->bookingdays == 1 ? 'Night' : 'Nights' }}
-                                                &bull; <span class="text-primary font-weight-bold">In {{ max(1, $daysUntil) }} {{ max(1, $daysUntil) === 1 ? 'day' : 'days' }}</span>
+                                                @if($daysUntil === 0)
+                                                    &bull; <span class="text-warning font-weight-bold">Today</span>
+                                                @else
+                                                    &bull; <span class="text-primary font-weight-bold">In {{ $daysUntil }} {{ $daysUntil === 1 ? 'day' : 'days' }}</span>
+                                                @endif
                                             </small>
                                         </td>
                                         <td class="text-right text-nowrap">{{ $currency }} {{ number_format($booking->room_rate) }}</td>

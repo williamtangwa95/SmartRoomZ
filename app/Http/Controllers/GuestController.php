@@ -9,6 +9,7 @@ use App\Models\Room;
 use App\Models\RoomType;
 use App\Services\LodgeQueryService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,13 +29,21 @@ class GuestController extends Controller
         $maxDob = $now->toDateString();
 
         $search = trim((string) $request->input('search', ''));
+        $guestId = $request->filled('guest_id') ? (int) $request->input('guest_id') : null;
         $foundGuest = null;
         $searchToast = null;
 
-        if ($search !== '') {
-            $foundGuest = Guest::query()
-                ->where('phone', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
+        if ($guestId) {
+            $foundGuest = Guest::query()->find($guestId);
+            if ($foundGuest) {
+                $search = $foundGuest->full_name;
+                $searchToast = [
+                    'icon' => 'success',
+                    'title' => 'Guest records found, you can proceed with booking! Thank you',
+                ];
+            }
+        } elseif ($search !== '') {
+            $foundGuest = $this->buildGuestSearchQuery($search)
                 ->orderByDesc('guestID')
                 ->first();
 
@@ -66,6 +75,61 @@ class GuestController extends Controller
             'roomTypes',
             'countries'
         ));
+    }
+
+    public function search(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->input('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['ok' => true, 'guests' => []]);
+        }
+
+        $guests = $this->buildGuestSearchQuery($q)
+            ->orderByDesc('guestID')
+            ->limit(10)
+            ->get()
+            ->map(fn (Guest $g) => [
+                'guestID' => (int) $g->guestID,
+                'full_name' => $g->full_name,
+                'title' => (string) ($g->title ?? ''),
+                'fname' => (string) ($g->firstname ?? ''),
+                'lname' => (string) ($g->lastname ?? ''),
+                'gender' => (string) ($g->gender ?? 'Male'),
+                'adult_count' => (string) ($g->adult_count ?? '1'),
+                'children_count' => (string) ($g->children_count ?? '0'),
+                'phone' => (string) ($g->phone ?? ''),
+                'email' => (string) ($g->email ?? ''),
+                'dob' => $g->dateofbirth ? substr((string) $g->dateofbirth, 0, 10) : '',
+                'tribe' => (string) ($g->tribe ?? ''),
+                'occupation' => (string) ($g->occupation ?? ''),
+                'travel_from' => (string) ($g->travel_from ?? ''),
+                'travel_to' => (string) ($g->travel_to ?? ''),
+                'nation' => $g->isTanzanian() ? 'Tanzanian' : 'Foreigner',
+                'country' => (string) ($g->country ?? ''),
+                'address' => (string) ($g->address ?? ''),
+            ])
+            ->values();
+
+        return response()->json([
+            'ok' => true,
+            'guests' => $guests,
+        ]);
+    }
+
+    private function buildGuestSearchQuery(string $search)
+    {
+        $terms = preg_split('/\s+/', trim($search)) ?: [];
+
+        return Guest::query()->where(function ($outer) use ($terms) {
+            foreach ($terms as $term) {
+                $outer->where(function ($q) use ($term) {
+                    $q->where('firstname', 'like', "%{$term}%")
+                        ->orWhere('lastname', 'like', "%{$term}%")
+                        ->orWhere('phone', 'like', "%{$term}%")
+                        ->orWhere('email', 'like', "%{$term}%");
+                });
+            }
+        });
     }
 
     public function store(Request $request): RedirectResponse

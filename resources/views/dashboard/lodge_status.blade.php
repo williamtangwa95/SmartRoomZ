@@ -13,7 +13,7 @@
                 <span>&bull;</span>
                 <span>{{ $hotel?->name ?? 'State Hood Lodge' }}</span>
             </div>
-            <h1 class="dash-hero-title">Lodge Room Status</h1>
+            <h1 class="dash-hero-title">Vacancies</h1>
             <p class="dash-hero-sub">
                 Inspect real-time room availability, occupancy, and active guest stays for any date range.
             </p>

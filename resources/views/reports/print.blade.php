@@ -176,6 +176,7 @@
                                     <td><strong>{{ $row['payment_id'] }}</strong></td>
                                     <td>{{ $row['guest'] }}</td>
                                     <td>{{ $row['room'] }}</td>
+                                    <td>{{ $row['stay_period'] }} <small>({{ $row['days'] }} {{ $row['days'] === 1 ? 'Night' : 'Nights' }})</small></td>
                                     <td>{{ $row['date'] }}</td>
                                     <td>{{ $row['method'] }}</td>
                                     <td>{{ $row['status'] }}</td>
@@ -238,7 +239,7 @@
                                 </tr>
                             @elseif($report['type'] === 'payments')
                                 <tr>
-                                    <th colspan="8" class="num">TOTAL</th>
+                                    <th colspan="9" class="num">TOTAL</th>
                                     <th class="num">{{ number_format($report['totals']['bill']) }}</th>
                                     <th class="num">{{ number_format($report['totals']['paid']) }}</th>
                                     <th class="num">{{ number_format($report['totals']['remain']) }}</th>
@@ -266,6 +267,36 @@
                     @endif
                 </table>
             </div>
+
+            @if($report['type'] === 'bookings' && !empty($report['rows']))
+                <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+                    <table style="width: 360px; border-collapse: collapse; font-size: 12px;">
+                        <thead>
+                            <tr>
+                                <th colspan="2" style="background: #1e293b; color: #ffffff; text-align: center; padding: 7px 10px; border: 1px solid #1e293b;">BOOKING CASH SUMMARY</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; background: #f8fafc; text-align: right;">Sum of Paid</td>
+                                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; background: #f8fafc; text-align: right; font-weight: 700;">Tsh. {{ number_format((float) ($report['totals']['paid'] ?? 0)) }}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; background: #f8fafc; text-align: right;">Sum of Refund</td>
+                                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; background: #f8fafc; text-align: right; font-weight: 700;">Tsh. {{ number_format((float) ($report['totals']['refund'] ?? 0)) }}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; background: #f8fafc; text-align: right;">Sum of Cancelled</td>
+                                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; background: #f8fafc; text-align: right; font-weight: 700;">Tsh. {{ number_format((float) ($report['totals']['cancelled'] ?? 0)) }}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 7px 10px; border: 1px solid #10b981; background: #d1fae5; color: #065f46; text-align: right; font-weight: 700;">Net Cash Amount Paid (Paid - Refund)</td>
+                                <td style="padding: 7px 10px; border: 1px solid #10b981; background: #d1fae5; color: #065f46; text-align: right; font-weight: 700;">Tsh. {{ number_format((float) ($report['totals']['net_cash_paid'] ?? 0)) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
 
         <div class="sheet-foot">

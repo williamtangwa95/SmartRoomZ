@@ -230,14 +230,15 @@ class ReportController extends Controller
                     $sheet->setCellValueExplicit("B{$rowIdx}", $r['payment_id'], DataType::TYPE_STRING);
                     $sheet->setCellValueExplicit("C{$rowIdx}", $r['guest'], DataType::TYPE_STRING);
                     $sheet->setCellValueExplicit("D{$rowIdx}", $r['room'], DataType::TYPE_STRING);
-                    $sheet->setCellValueExplicit("E{$rowIdx}", $r['date'], DataType::TYPE_STRING);
-                    $sheet->setCellValueExplicit("F{$rowIdx}", $r['method'], DataType::TYPE_STRING);
-                    $sheet->setCellValueExplicit("G{$rowIdx}", $r['status'], DataType::TYPE_STRING);
-                    $sheet->setCellValueExplicit("H{$rowIdx}", $r['staff'], DataType::TYPE_STRING);
-                    $sheet->setCellValue("I{$rowIdx}", $r['bill']);
-                    $sheet->setCellValue("J{$rowIdx}", $r['paid']);
-                    $sheet->setCellValue("K{$rowIdx}", $r['remain']);
-                    $sheet->getStyle("I{$rowIdx}:K{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                    $sheet->setCellValueExplicit("E{$rowIdx}", $r['stay_period'].' ('.$r['days'].' '.($r['days'] === 1 ? 'Night' : 'Nights').')', DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("F{$rowIdx}", $r['date'], DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("G{$rowIdx}", $r['method'], DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("H{$rowIdx}", $r['status'], DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("I{$rowIdx}", $r['staff'], DataType::TYPE_STRING);
+                    $sheet->setCellValue("J{$rowIdx}", $r['bill']);
+                    $sheet->setCellValue("K{$rowIdx}", $r['paid']);
+                    $sheet->setCellValue("L{$rowIdx}", $r['remain']);
+                    $sheet->getStyle("J{$rowIdx}:L{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
                 } elseif ($type === 'handovers') {
                     $sheet->setCellValue("A{$rowIdx}", $r['sn']);
                     $sheet->setCellValueExplicit("B{$rowIdx}", $r['handover_no'], DataType::TYPE_STRING);
@@ -299,12 +300,12 @@ class ReportController extends Controller
                 $sheet->getStyle("H{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 $sheet->getStyle("K{$rowIdx}:L{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
             } elseif ($type === 'payments') {
-                $sheet->mergeCells("A{$rowIdx}:H{$rowIdx}");
+                $sheet->mergeCells("A{$rowIdx}:I{$rowIdx}");
                 $sheet->setCellValue("A{$rowIdx}", 'TOTAL');
-                $sheet->setCellValue("I{$rowIdx}", $report['totals']['bill']);
-                $sheet->setCellValue("J{$rowIdx}", $report['totals']['paid']);
-                $sheet->setCellValue("K{$rowIdx}", $report['totals']['remain']);
-                $sheet->getStyle("I{$rowIdx}:K{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                $sheet->setCellValue("J{$rowIdx}", $report['totals']['bill']);
+                $sheet->setCellValue("K{$rowIdx}", $report['totals']['paid']);
+                $sheet->setCellValue("L{$rowIdx}", $report['totals']['remain']);
+                $sheet->getStyle("J{$rowIdx}:L{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
             } elseif ($type === 'handovers') {
                 $sheet->mergeCells("A{$rowIdx}:G{$rowIdx}");
                 $sheet->setCellValue("A{$rowIdx}", 'TOTAL');
@@ -335,6 +336,44 @@ class ReportController extends Controller
             $sheet->getStyle("A{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
             $sheet->getRowDimension($rowIdx)->setRowHeight(22);
             $rowIdx++;
+
+            if ($type === 'bookings') {
+                $rowIdx++;
+                $sheet->mergeCells("I{$rowIdx}:L{$rowIdx}");
+                $sheet->setCellValue("I{$rowIdx}", 'BOOKING CASH SUMMARY');
+                $sheet->getStyle("I{$rowIdx}:L{$rowIdx}")->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => 'FFFFFF']],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E293B']],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+                ]);
+                $sheet->getRowDimension($rowIdx)->setRowHeight(22);
+                $rowIdx++;
+
+                $summaryItems = [
+                    ['Sum of Paid', (float) ($report['totals']['paid'] ?? 0), false],
+                    ['Sum of Refund', (float) ($report['totals']['refund'] ?? 0), false],
+                    ['Sum of Cancelled', (float) ($report['totals']['cancelled'] ?? 0), false],
+                    ['Net Cash Amount Paid (Paid - Refund)', (float) ($report['totals']['net_cash_paid'] ?? 0), true],
+                ];
+
+                foreach ($summaryItems as [$label, $val, $isHighlight]) {
+                    $sheet->mergeCells("I{$rowIdx}:K{$rowIdx}");
+                    $sheet->setCellValue("I{$rowIdx}", $label);
+                    $sheet->setCellValue("L{$rowIdx}", $val);
+                    $sheet->getStyle("L{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
+                    $sheet->getStyle("I{$rowIdx}:L{$rowIdx}")->applyFromArray([
+                        'font' => ['bold' => $isHighlight, 'size' => 10, 'color' => ['rgb' => $isHighlight ? '065F46' : '0F172A']],
+                        'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $isHighlight ? 'D1FAE5' : 'F8FAFC']],
+                        'borders' => [
+                            'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+                        ],
+                        'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+                    ]);
+                    $sheet->getStyle("I{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                    $sheet->getRowDimension($rowIdx)->setRowHeight(21);
+                    $rowIdx++;
+                }
+            }
         }
 
         // Audit Footer
@@ -412,18 +451,18 @@ class ReportController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Inhouse Guests');
 
-        $sheet->mergeCells('A1:L1');
+        $sheet->mergeCells('A1:K1');
         $sheet->setCellValue('A1', strtoupper($hotel?->name ?? 'STATE HOOD LODGE'));
-        $sheet->getStyle('A1:L1')->applyFromArray([
+        $sheet->getStyle('A1:K1')->applyFromArray([
             'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '991B1B']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
         $sheet->getRowDimension(1)->setRowHeight(28);
 
-        $sheet->mergeCells('A2:L2');
+        $sheet->mergeCells('A2:K2');
         $sheet->setCellValue('A2', 'TODAY IN-HOUSE GUESTS REPORT — '.$now->format('d M Y'));
-        $sheet->getStyle('A2:L2')->applyFromArray([
+        $sheet->getStyle('A2:K2')->applyFromArray([
             'font' => ['bold' => true, 'size' => 11, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'B22222']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
@@ -433,7 +472,7 @@ class ReportController extends Controller
         $headers = [
             'A' => 'SN', 'B' => 'Guest Name', 'C' => 'Country', 'D' => 'Phone',
             'E' => 'Room', 'F' => 'Check In', 'G' => 'Check Out', 'H' => 'Days',
-            'I' => 'Total', 'J' => 'Advance Paid', 'K' => 'Remain', 'L' => 'Signature',
+            'I' => 'Total', 'J' => 'Advance Paid', 'K' => 'Remain',
         ];
 
         $headerRow = 4;
@@ -441,7 +480,7 @@ class ReportController extends Controller
             $sheet->setCellValue("{$col}{$headerRow}", $title);
         }
 
-        $sheet->getStyle("A{$headerRow}:L{$headerRow}")->applyFromArray([
+        $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
             'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E293B']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
@@ -479,7 +518,6 @@ class ReportController extends Controller
             $sheet->setCellValue("I{$rowIdx}", $totalPrice);
             $sheet->setCellValue("J{$rowIdx}", $advSum);
             $sheet->setCellValue("K{$rowIdx}", $remain);
-            $sheet->setCellValue("L{$rowIdx}", '');
 
             $rowStyle = [
                 'borders' => [
@@ -490,7 +528,7 @@ class ReportController extends Controller
             if ($rowIdx % 2 === 0) {
                 $rowStyle['fill'] = ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F8FAFC']];
             }
-            $sheet->getStyle("A{$rowIdx}:L{$rowIdx}")->applyFromArray($rowStyle);
+            $sheet->getStyle("A{$rowIdx}:K{$rowIdx}")->applyFromArray($rowStyle);
             $sheet->getStyle("A{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("E{$rowIdx}:H{$rowIdx}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("I{$rowIdx}:K{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0');
@@ -500,9 +538,9 @@ class ReportController extends Controller
         }
 
         if ($bookings->isEmpty()) {
-            $sheet->mergeCells("A{$rowIdx}:L{$rowIdx}");
+            $sheet->mergeCells("A{$rowIdx}:K{$rowIdx}");
             $sheet->setCellValue("A{$rowIdx}", 'No in-house guests found for today.');
-            $sheet->getStyle("A{$rowIdx}:L{$rowIdx}")->applyFromArray([
+            $sheet->getStyle("A{$rowIdx}:K{$rowIdx}")->applyFromArray([
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
                 'font' => ['italic' => true, 'color' => ['rgb' => '64748B']],
                 'borders' => [
@@ -516,8 +554,7 @@ class ReportController extends Controller
             $sheet->setCellValue("I{$rowIdx}", $sumTotal);
             $sheet->setCellValue("J{$rowIdx}", $sumPaid);
             $sheet->setCellValue("K{$rowIdx}", $sumRemain);
-            $sheet->setCellValue("L{$rowIdx}", '');
-            $sheet->getStyle("A{$rowIdx}:L{$rowIdx}")->applyFromArray([
+            $sheet->getStyle("A{$rowIdx}:K{$rowIdx}")->applyFromArray([
                 'font' => ['bold' => true, 'size' => 10],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
                 'borders' => [
@@ -535,6 +572,7 @@ class ReportController extends Controller
             ['Printed On:', $now->format('Y-m-d H:i:s')],
             ['Printed By:', (string) ($staff?->full_name ?? 'Staff')],
             ['Position:', (string) ($staff?->position ?? '')],
+            ['Signature:', '______________________________'],
         ];
         foreach ($metaRows as [$label, $value]) {
             $sheet->setCellValue("A{$footerRow}", $label);
@@ -556,7 +594,6 @@ class ReportController extends Controller
         foreach (range('A', 'K') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
-        $sheet->getColumnDimension('L')->setWidth(18);
 
         $writer = new Xlsx($spreadsheet);
         ob_start();
